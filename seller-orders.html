@@ -1,0 +1,633 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UniVysion — Seller Orders</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        .seller-layout {
+            display: grid;
+            grid-template-columns: 240px 1fr;
+            min-height: 100vh;
+        }
+
+        .seller-sidebar {
+            background: var(--bg-dark);
+            border-right: 1px solid var(--border);
+            padding: 24px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px 24px;
+            font-family: 'Barlow Condensed', sans-serif;
+            font-size: 1.3rem;
+            font-weight: 900;
+        }
+
+        .sidebar-brand .logo-icon {
+            width: 30px;
+            height: 30px;
+            background: var(--uv-green);
+            border-radius: 6px;
+            display: grid;
+            place-items: center;
+            font-size: 0.9rem;
+            color: var(--bg-void);
+            flex-shrink: 0;
+        }
+
+        .sidebar-brand span {
+            color: var(--uv-green);
+        }
+
+        .sidebar-section-label {
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--text-dim);
+            padding: 8px 12px 4px;
+            margin-top: 12px;
+        }
+
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .sidebar-link:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-primary);
+        }
+
+        .sidebar-link.active {
+            background: rgba(0, 255, 180, 0.08);
+            color: var(--uv-green);
+            font-weight: 600;
+        }
+
+        .sidebar-link .icon {
+            width: 20px;
+            text-align: center;
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+
+        .sidebar-footer {
+            margin-top: auto;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+        }
+
+        .seller-badge {
+            background: rgba(0, 255, 180, 0.1);
+            border: 1px solid rgba(0, 255, 180, 0.2);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            margin-bottom: 12px;
+        }
+
+        .seller-badge-name {
+            font-weight: 700;
+            font-size: 0.9rem;
+            margin-bottom: 2px;
+        }
+
+        .seller-badge-role {
+            font-size: 0.72rem;
+            color: var(--uv-green);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .seller-main {
+            background: var(--bg-void);
+            padding: 32px clamp(16px, 3vw, 40px);
+            overflow-y: auto;
+        }
+
+        /* ORDER TABLE */
+        .orders-table-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+
+        .table-toolbar {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            padding: 12px 16px;
+            text-align: left;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-dim);
+            background: var(--bg-elevated);
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 16px;
+            font-size: 0.88rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            vertical-align: middle;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .order-expand-row td {
+            padding: 0;
+            background: var(--bg-elevated);
+        }
+
+        .order-expand-inner {
+            padding: 20px 24px;
+            display: none;
+        }
+
+        .order-expand-inner.open {
+            display: block;
+        }
+
+        .expand-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--text-dim);
+            font-size: 0.8rem;
+            padding: 4px 8px;
+            border-radius: 4px;
+            transition: var(--transition);
+        }
+
+        .expand-btn:hover {
+            color: var(--uv-green);
+            background: rgba(0, 255, 180, 0.08);
+        }
+
+        /* STATUS EDITOR */
+        .status-select {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            border-radius: var(--radius-sm);
+            padding: 6px 10px;
+            font-size: 0.82rem;
+            cursor: pointer;
+            outline: none;
+            transition: var(--transition);
+        }
+
+        .status-select:focus {
+            border-color: var(--uv-green);
+        }
+
+        /* STATS ROW */
+        .order-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+
+        .order-stat {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 18px;
+        }
+
+        .order-stat-value {
+            font-family: 'Barlow Condensed', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 900;
+        }
+
+        .order-stat-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-top: 4px;
+        }
+
+        /* PAGINATION */
+        .pagination {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 20px;
+        }
+
+        .page-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            background: var(--bg-elevated);
+            color: var(--text-muted);
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            font-size: 0.85rem;
+            transition: var(--transition);
+        }
+
+        .page-btn.active,
+        .page-btn:hover {
+            border-color: var(--uv-green);
+            color: var(--uv-green);
+            background: rgba(0, 255, 180, 0.08);
+        }
+
+        .shipping-detail {
+            background: var(--bg-card);
+            border-radius: var(--radius-sm);
+            padding: 14px;
+            border: 1px solid var(--border);
+        }
+
+        .shipping-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .sd {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .sd-label {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-dim);
+        }
+
+        .sd-value {
+            font-size: 0.84rem;
+            font-weight: 500;
+        }
+
+        @media (max-width: 900px) {
+            .seller-sidebar {
+                display: none;
+            }
+
+            .seller-layout {
+                display: block;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .shipping-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="seller-layout">
+        <aside class="seller-sidebar">
+            <div class="sidebar-brand">
+                <div class="logo-icon">⚡</div>Uni<span>Vysion</span>
+            </div>
+            <div class="sidebar-section-label">Overview</div>
+            <a class="sidebar-link" href="Seller-dashboard.html"><span class="icon">📊</span> Dashboard</a>
+            <a class="sidebar-link" href="seller-listings.html"><span class="icon">👕</span> My Listings</a>
+            <a class="sidebar-link active" href="seller-orders.html"><span class="icon">📦</span> Orders</a>
+            <div class="sidebar-section-label">Store</div>
+            <a class="sidebar-link" href="seller-analytics.html"><span class="icon">📈</span> Analytics</a>
+            <div class="sidebar-section-label">Account</div>
+            <a class="sidebar-link" href="seller-shop.html"><span class="icon">🛒</span> View Shop</a>
+            <a class="sidebar-link" href="seller-profile.html"><span class="icon">👤</span> My Profile</a>
+            <div class="sidebar-footer">
+                <div class="seller-badge">
+                    <div class="seller-badge-name" id="seller-name">Loading...</div>
+                    <div class="seller-badge-role">⚡ Seller Account</div>
+                </div>
+                <a class="sidebar-link" onclick="signOut()"><span class="icon">🚪</span> Sign Out</a>
+            </div>
+        </aside>
+
+        <main class="seller-main">
+            <div style="margin-bottom:28px;">
+                <h2 style="margin-bottom:6px">Order Management</h2>
+                <p>Review, update, and fulfill customer orders</p>
+            </div>
+
+            <!-- Stats -->
+            <div class="order-stats" id="order-stats">
+                <div class="order-stat skeleton" style="height:80px"></div>
+                <div class="order-stat skeleton" style="height:80px"></div>
+                <div class="order-stat skeleton" style="height:80px"></div>
+                <div class="order-stat skeleton" style="height:80px"></div>
+            </div>
+
+            <!-- Orders Table -->
+            <div class="orders-table-card">
+                <div class="table-toolbar">
+                    <input type="text" class="form-input" id="order-search" placeholder="🔍 Search order ID or buyer..."
+                        oninput="applyOrderFilters()" style="flex:1;min-width:180px;max-width:300px" />
+                    <select class="form-select" id="status-filter" onchange="applyOrderFilters()"
+                        style="max-width:160px">
+                        <option value="">All Statuses</option>
+                        <option value="pending">Pending</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="shipped">Shipped</option>
+                        <option value="delivered">Delivered</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
+                    <button class="btn btn-ghost btn-sm" onclick="loadOrders()">↻ Refresh</button>
+                </div>
+
+                <div style="overflow-x:auto">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:32px"></th>
+                                <th>Order ID</th>
+                                <th>Date</th>
+                                <th>Buyer</th>
+                                <th>Items</th>
+                                <th>Total</th>
+                                <th>Payment</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orders-tbody">
+                            <tr>
+                                <td colspan="9" style="text-align:center;padding:40px">
+                                    <div class="spinner" style="margin:0 auto"></div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </main>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+    <script src="supabase.js"></script>
+    <script src="utils.js"></script>
+    <script>
+        const catEmojis = { 'Sport': '⚽', 'School': '🎒', 'Work': '💼', 'Event': '🎉', 'Cosplay': '🦸', 'Team': '👥', 'Custom': '🎨' };
+        const STATUS_BADGES = { pending: 'badge-muted', confirmed: 'badge-blue', shipped: 'badge-purple', delivered: 'badge-green', cancelled: 'badge-red' };
+        const STATUS_FLOW = ['pending', 'confirmed', 'shipped', 'delivered'];
+
+        let currentUser = null;
+        let allOrders = [];
+        let filteredOrders = [];
+        let currentPage = 1;
+        const PER_PAGE = 10;
+
+
+
+        async function init() {
+            const auth = await requireRole('seller');
+            if (!auth) return;
+            currentUser = auth.user;
+            const { data: profile } = await sb.from('profiles').select('full_name').eq('id', currentUser.id).single();
+            document.getElementById('seller-name').textContent = profile?.full_name || currentUser.email;
+            await loadOrders();
+        }
+
+        async function loadOrders() {
+            try {
+                // Step 1: get this seller's uniform IDs
+                const { data: uniforms, error: uErr } = await sb.from('uniforms')
+                    .select('id')
+                    .eq('seller_id', currentUser.id);
+
+                if (uErr || !uniforms?.length) {
+                    allOrders = [];
+                    renderStats();
+                    applyOrderFilters();
+                    return;
+                }
+
+                const uniformIds = uniforms.map(u => u.id);
+
+                // Step 2: get order_items that reference those uniforms
+                const { data: orderItems, error: oiErr } = await sb.from('order_items')
+                    .select('order_id')
+                    .in('uniform_id', uniformIds);
+
+                if (oiErr || !orderItems?.length) {
+                    allOrders = [];
+                    renderStats();
+                    applyOrderFilters();
+                    return;
+                }
+
+                const orderIds = [...new Set(orderItems.map(oi => oi.order_id))];
+
+                // Step 3: fetch full order details
+                const { data, error } = await sb.from('orders')
+                    .select('*, order_items(*, uniform:uniforms(title,category)), profiles!buyer_id(full_name)')
+                    .in('id', orderIds)
+                    .order('created_at', { ascending: false });
+
+                if (error) throw error;
+
+                allOrders = (data || []).map(o => ({
+                    ...o,
+                    buyer_name: o.profiles?.full_name || 'Customer'
+                }));
+
+            } catch (err) {
+                showToast('Could not load orders. Check Supabase RLS policies.', 'error');
+                allOrders = [];
+            }
+
+            renderStats();
+            applyOrderFilters();
+        }
+
+        function renderStats() {
+            const total = allOrders.reduce((s, o) => s + o.total, 0);
+            const pending = allOrders.filter(o => o.status === 'pending').length;
+            const shipped = allOrders.filter(o => o.status === 'shipped').length;
+            const delivered = allOrders.filter(o => o.status === 'delivered').length;
+            document.getElementById('order-stats').innerHTML = `
+        <div class="order-stat"><div class="order-stat-value">${allOrders.length}</div><div class="order-stat-label">Total Orders</div></div>
+        <div class="order-stat"><div class="order-stat-value" style="color:var(--uv-hot)">${pending}</div><div class="order-stat-label">Pending</div></div>
+        <div class="order-stat"><div class="order-stat-value" style="color:var(--uv-purple)">${shipped}</div><div class="order-stat-label">Shipped</div></div>
+        <div class="order-stat"><div class="order-stat-value" style="color:var(--uv-green)">${fmt.price(total)}</div><div class="order-stat-label">Total Revenue</div></div>
+      `;
+        }
+
+        function applyOrderFilters() {
+            const q = document.getElementById('order-search').value.toLowerCase();
+            const status = document.getElementById('status-filter').value;
+            filteredOrders = allOrders.filter(o => {
+                const matchQ = !q || o.id.toLowerCase().includes(q) || (o.buyer_name || '').toLowerCase().includes(q);
+                const matchStatus = !status || o.status === status;
+                return matchQ && matchStatus;
+            });
+            currentPage = 1;
+            renderTable();
+        }
+
+        function renderTable() {
+            const start = (currentPage - 1) * PER_PAGE;
+            const page = filteredOrders.slice(start, start + PER_PAGE);
+            const tbody = document.getElementById('orders-tbody');
+
+            if (!page.length) {
+                tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text-dim)">No orders found</td></tr>`;
+                document.getElementById('pagination').innerHTML = '';
+                return;
+            }
+
+            tbody.innerHTML = page.map(order => {
+                const addr = order.shipping_address || {};
+                const itemCount = order.order_items?.length || 0;
+                return `
+          <tr>
+            <td>
+              <button class="expand-btn" onclick="toggleExpand('${order.id}')" id="expand-btn-${order.id}" title="View details">▶</button>
+            </td>
+            <td style="font-weight:700;font-family:'Barlow Condensed',sans-serif;font-size:1rem">#${order.id.slice(0, 8).toUpperCase()}</td>
+            <td style="color:var(--text-muted);font-size:0.82rem;white-space:nowrap">${fmt.date(order.created_at)}</td>
+            <td style="font-weight:600">${order.buyer_name || 'Customer'}</td>
+            <td>${itemCount} item${itemCount !== 1 ? 's' : ''}</td>
+            <td style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:1.1rem;color:var(--uv-green)">${fmt.price(order.total)}</td>
+            <td><span style="text-transform:uppercase;font-size:0.75rem;font-weight:700;color:var(--text-muted)">${addr.payment_method || '—'}</span></td>
+            <td>
+              <select class="status-select" onchange="updateOrderStatus('${order.id}', this.value)" title="Update status">
+                <option value="pending" ${order.status === 'pending' ? 'selected' : ''}>🕐 Pending</option>
+                <option value="confirmed" ${order.status === 'confirmed' ? 'selected' : ''}>✅ Confirmed</option>
+                <option value="shipped" ${order.status === 'shipped' ? 'selected' : ''}>🚚 Shipped</option>
+                <option value="delivered" ${order.status === 'delivered' ? 'selected' : ''}>📬 Delivered</option>
+                <option value="cancelled" ${order.status === 'cancelled' ? 'selected' : ''}>✕ Cancelled</option>
+              </select>
+            </td>
+            <td>
+              <button class="btn btn-ghost btn-sm" onclick="toggleExpand('${order.id}')">Details</button>
+            </td>
+          </tr>
+          <tr class="order-expand-row" id="expand-row-${order.id}">
+            <td colspan="9">
+              <div class="order-expand-inner" id="expand-inner-${order.id}">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;flex-wrap:wrap;">
+                  <!-- Items -->
+                  <div>
+                    <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-dim);margin-bottom:10px">Order Items</div>
+                    ${(order.order_items || []).map(item => `
+                      <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+                        <div style="width:32px;height:32px;background:var(--bg-elevated);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0">${catEmojis[item.uniform?.category] || '👕'}</div>
+                        <div style="flex:1;font-size:0.84rem;font-weight:500">${item.uniform?.title || 'Uniform'} × ${item.quantity}</div>
+                        <div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;color:var(--uv-green)">${fmt.price((item.price_at_purchase || 0) * item.quantity)}</div>
+                      </div>
+                    `).join('')}
+                    <div style="display:flex;justify-content:space-between;padding:10px 0;font-weight:700;">
+                      <span>Total</span>
+                      <span style="color:var(--uv-green);font-family:'Barlow Condensed',sans-serif;font-size:1.1rem">${fmt.price(order.total)}</span>
+                    </div>
+                  </div>
+                  <!-- Shipping -->
+                  <div class="shipping-detail">
+                    <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-dim);margin-bottom:8px">Shipping Info</div>
+                    <div class="shipping-grid">
+                      <div class="sd"><div class="sd-label">Name</div><div class="sd-value">${addr.name || '—'}</div></div>
+                      <div class="sd"><div class="sd-label">Phone</div><div class="sd-value">${addr.phone || '—'}</div></div>
+                      <div class="sd"><div class="sd-label">Email</div><div class="sd-value" style="font-size:0.78rem">${addr.email || '—'}</div></div>
+                      <div class="sd" style="grid-column:1/-1"><div class="sd-label">Address</div><div class="sd-value">${[addr.address, addr.city, addr.province, addr.zip].filter(Boolean).join(', ') || '—'}</div></div>
+                      <div class="sd"><div class="sd-label">Payment</div><div class="sd-value" style="text-transform:uppercase">${addr.payment_method || '—'}</div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </td>
+          </tr>
+        `;
+            }).join('');
+
+            renderPagination();
+        }
+
+        function toggleExpand(orderId) {
+            const inner = document.getElementById(`expand-inner-${orderId}`);
+            const btn = document.getElementById(`expand-btn-${orderId}`);
+            inner.classList.toggle('open');
+            btn.textContent = inner.classList.contains('open') ? '▼' : '▶';
+        }
+
+        function renderPagination() {
+            const totalPages = Math.ceil(filteredOrders.length / PER_PAGE);
+            if (totalPages <= 1) { document.getElementById('pagination').innerHTML = ''; return; }
+            let html = '';
+            for (let i = 1; i <= totalPages; i++) {
+                html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+            }
+            document.getElementById('pagination').innerHTML = html;
+        }
+
+        function goToPage(page) { currentPage = page; renderTable(); }
+
+        async function updateOrderStatus(orderId, newStatus) {
+            const { error } = await sb.from('orders').update({ status: newStatus }).eq('id', orderId);
+            if (error) { showToast('Failed to update status.', 'error'); return; }
+            const order = allOrders.find(o => o.id === orderId);
+            if (order) order.status = newStatus;
+            showToast(`Order updated to ${newStatus}`, 'success');
+            renderStats();
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

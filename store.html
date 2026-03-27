@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seller Store — UniVysion</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    .store-header {
+      background: linear-gradient(to bottom, var(--bg-elevated), var(--bg-void));
+      padding: 60px 20px 40px;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+    }
+    
+    .store-avatar {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 4px solid var(--uv-green);
+      margin: 0 auto 20px;
+      background: var(--bg-card);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3rem;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 900;
+      color: var(--uv-green);
+      box-shadow: 0 8px 32px rgba(0, 255, 180, 0.15);
+    }
+
+    .store-name {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 2.5rem;
+      font-weight: 900;
+      color: var(--text-base);
+      margin-bottom: 8px;
+    }
+
+    .store-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0, 255, 180, 0.1);
+      color: var(--uv-green);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 20px;
+    }
+
+    .store-info {
+      max-width: 600px;
+      margin: 0 auto;
+      color: var(--text-muted);
+      font-size: 1rem;
+      line-height: 1.6;
+    }
+
+    .store-location {
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+
+    .section-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 1.8rem;
+      font-weight: 900;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+      margin-left: 10px;
+    }
+
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 24px;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="navbar">
+    <a class="nav-brand" href="shop.html">
+      <div class="logo-icon">⚡</div>
+      Uni<span>Vysion</span>
+    </a>
+    <div style="flex:1"></div>
+    <div class="nav-links">
+      <a href="shop.html" class="nav-link">Shop</a>
+      <a href="orders.html" class="nav-link" id="nav-orders" style="display:none">My Orders</a>
+      <a href="buyer-profile.html" class="nav-link" id="nav-profile" style="display:none">Profile</a>
+    </div>
+    <div class="nav-actions">
+      <button class="cart-btn" onclick="openCart()">
+        🛒 Cart <span class="cart-badge" id="cart-badge">0</span>
+      </button>
+      <a class="btn btn-outline" id="nav-login" href="index.html">Sign In</a>
+      <a class="btn btn-outline" id="nav-logout" style="display:none; cursor:pointer;" onclick="signOut()">Sign Out</a>
+    </div>
+  </header>
+
+  <!-- Cart Sidebar -->
+  <div class="cart-overlay" id="cart-overlay" onclick="handleCartOverlayClick(event)">
+    <div class="cart-sidebar" id="cart-sidebar">
+      <div class="cart-header">
+        <h3>🛒 Your Cart</h3>
+        <button class="modal-close" onclick="toggleCart()">✕</button>
+      </div>
+      <div class="cart-items" id="cart-items-list">
+        <div class="empty-state">
+          <div class="empty-state-icon">🛒</div>
+          <h3>Cart is empty</h3>
+          <p>Add some uniforms to get started!</p>
+        </div>
+      </div>
+      <div class="cart-footer">
+        <div class="cart-total">
+          <span>Total</span>
+          <span class="cart-total-amount" id="cart-total-display">₱0.00</span>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="goToCheckout()">Proceed to Checkout</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="store-header-container" class="store-header" style="display:none;">
+    <div class="store-avatar" id="store-avatar">?</div>
+    <h1 class="store-name" id="store-name">Loading...</h1>
+    <div class="store-badge">⚡ Verified Seller</div>
+    <p class="store-info" id="store-bio"></p>
+    <div class="store-location" id="store-location" style="display:none;">
+      📍 <span></span>
+    </div>
+  </div>
+
+  <div id="loading-state" style="padding: 100px; text-align: center; color: var(--text-muted);">
+    Loading store profile...
+  </div>
+
+  <div id="error-state" style="padding: 100px; text-align: center; display: none;">
+    <h2>Store Not Found</h2>
+    <p style="color:var(--text-muted); margin: 10px 0 20px;">This seller account does not exist or has been removed.</p>
+    <a href="shop.html" class="btn btn-primary">Return to Shop</a>
+  </div>
+
+  <main class="container" id="store-content" style="display:none;">
+    <h2 class="section-title">Store Listings <span id="listing-count" style="font-size:1rem;color:var(--text-muted);font-weight:500;"></span></h2>
+    <div class="product-grid" id="product-grid">
+      <!-- Products loaded here -->
+    </div>
+
+    <!-- Store Reviews Section -->
+    <h2 class="section-title" style="margin-top: 60px;">Store Reviews <span id="review-count" style="font-size:1rem;color:var(--text-muted);font-weight:500;"></span></h2>
+    <div id="reviews-feed" style="display:flex; flex-direction:column; gap:16px;">
+      <!-- Reviews loaded here -->
+    </div>
+  </main>
+
+  <script src="supabase.js"></script>
+  <script src="utils.js"></script>
+  <script>
+    const catEmojis = { 'Girls UV Uniform': '👧', 'Boys Uniform': '👦', 'PE Uniform': '🏃', 'Crim Uniform': '👮' };
+    const conditionColors = { 'new': 'badge-green', 'like_new': 'badge-blue', 'good': 'badge-orange', 'fair': 'badge-red' };
+    let currentUser = null;
+    let storeId = null;
+    let allUniforms = [];
+
+    async function init() {
+      const urlParams = new URLSearchParams(window.location.search);
+      storeId = urlParams.get('id');
+
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) {
+        currentUser = session.user;
+        document.getElementById('nav-login').style.display = 'none';
+        document.getElementById('nav-logout').style.display = 'inline-block';
+        document.getElementById('nav-orders').style.display = 'inline-block';
+        document.getElementById('nav-profile').style.display = 'inline-block';
+      }
+
+      if (!storeId) {
+        showError();
+        return;
+      }
+
+      await loadStore();
+      Cart.updateBadge();
+    }
+
+    async function loadStore() {
+      // Fetch profile
+      const { data: profile, error } = await sb.from('profiles').select('*').eq('id', storeId).single();
+      
+      if (error || !profile) {
+        showError();
+        return;
+      }
+
+      // Track View Profile
+      trackProfileView();
+
+      // Render header
+      document.getElementById('loading-state').style.display = 'none';
+      document.getElementById('store-header-container').style.display = 'block';
+      document.getElementById('store-content').style.display = 'block';
+
+      const name = profile.full_name || 'Seller';
+      document.getElementById('store-name').textContent = name;
+      document.getElementById('store-bio').textContent = profile.bio || 'Happy shopping! Check out my available uniforms below.';
+      
+      if (profile.location) {
+        const locEl = document.getElementById('store-location');
+        locEl.style.display = 'flex';
+        locEl.querySelector('span').textContent = profile.location;
+      }
+
+      if (profile.avatar_url) {
+        document.getElementById('store-avatar').innerHTML = `<img src="${profile.avatar_url}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" />`;
+      } else {
+        document.getElementById('store-avatar').textContent = name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+      }
+
+      // Load Uniforms
+      loadStoreUniforms();
+
+      // Load Reviews
+      loadStoreReviews();
+    }
+
+    async function loadStoreUniforms() {
+      const { data, error } = await sb.from('uniforms')
+        .select('*')
+        .eq('seller_id', storeId)
+        .eq('is_active', true)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Failed to load store uniforms', error);
+        return;
+      }
+      
+      allUniforms = data || [];
+      const grid = document.getElementById('product-grid');
+      document.getElementById('listing-count').textContent = `(${allUniforms.length})`;
+
+      if (allUniforms.length === 0) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">👕</div><h3>No active listings</h3><p>This seller currently has no uniforms for sale.</p></div>`;
+        return;
+      }
+
+      grid.innerHTML = data.map(u => `
+        <div class="product-card">
+          ${u.image_url
+          ? `<img class="product-img" src="${u.image_url}" alt="${u.title}" loading="lazy" />`
+          : `<div class="product-img-placeholder">${catEmojis[u.category] || '👕'}</div>`}
+          <div class="product-info">
+            <div class="product-category">${u.category || 'Uniform'}</div>
+            <div class="product-title">${u.title}</div>
+            <div class="product-meta">
+              ${u.size ? `<span class="badge badge-blue">${u.size}</span>` : ''}
+              ${u.condition ? `<span class="badge ${conditionColors[u.condition] || 'badge-muted'}">${fmt.condition(u.condition)}</span>` : ''}
+            </div>
+            <div class="product-footer">
+              <div class="product-price">${fmt.price(u.price)}</div>
+              <button class="btn btn-primary btn-sm product-add" onclick="event.stopPropagation();addToCartItem('${u.id}')">+ Cart</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function loadStoreReviews() {
+      const { data, error } = await sb.from('reviews')
+        .select('*, buyer:profiles!buyer_id(full_name, avatar_url), uniform:uniforms(title)')
+        .eq('seller_id', storeId)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Failed to load reviews', error);
+        return;
+      }
+
+      const feed = document.getElementById('reviews-feed');
+      document.getElementById('review-count').textContent = `(${data.length})`;
+
+      if (!data || data.length === 0) {
+        feed.innerHTML = `<div class="empty-state" style="padding:40px;"><div class="empty-state-icon">⭐</div><h3>No reviews yet</h3><p>This seller hasn't received any reviews.</p></div>`;
+        return;
+      }
+
+      feed.innerHTML = data.map(r => {
+        const initials = (r.buyer?.full_name || 'Anonymous').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+        const avatar = r.buyer?.avatar_url 
+          ? `<img src="${r.buyer.avatar_url}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;" />`
+          : `<div style="width:40px;height:40px;border-radius:50%;background:var(--bg-elevated);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.8rem;color:var(--text-primary); border:1px solid var(--border);">${initials}</div>`;
+          
+        return `
+          <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-sm); padding:20px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+              <div style="display:flex; align-items:center; gap:12px;">
+                ${avatar}
+                <div>
+                  <div style="font-weight:700; font-size:0.95rem;">${r.buyer?.full_name || 'Anonymous User'}</div>
+                  <div style="font-size:0.75rem; color:var(--text-dim);">${fmt.date(r.created_at)} • Bought <span style="color:var(--text-muted);">${r.uniform?.title || 'an item'}</span></div>
+                </div>
+              </div>
+              <div style="color:#ffc800; font-size:1.1rem; letter-spacing:1px; flex-shrink:0;">${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)}</div>
+            </div>
+            <p style="font-size:0.95rem; color:var(--text-base); line-height:1.5;">${r.comment ? `"${r.comment}"` : '<span style="color:var(--text-dim);font-style:italic">No written comment provided.</span>'}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function trackProfileView() {
+      // Only track if authenticated user, and user is viewing someone else's profile
+      if (!currentUser || currentUser.id === storeId) return;
+
+      // Inserting into the profile_views table.
+      // Notice we silently ignore errors because the UNIQUE constraint will throw an error 
+      // if the same buyer views the same profile on the same day. We don't want to alert that to the user!
+      await sb.from('profile_views').insert({
+        seller_id: storeId,
+        viewer_id: currentUser.id
+      });
+    }
+
+    function showError() {
+      document.getElementById('loading-state').style.display = 'none';
+      document.getElementById('error-state').style.display = 'block';
+    }
+
+    // --- CART LOGIC ---
+    async function addToCartItem(id) {
+      const uniform = allUniforms.find(u => u.id === id);
+      if (!uniform) return;
+      await Cart.add(currentUser?.id, uniform);
+      renderCartSidebar();
+    }
+
+    function renderCartSidebar() {
+      const items = Cart.getItems();
+      const list = document.getElementById('cart-items-list');
+      const total = document.getElementById('cart-total-display');
+      total.textContent = fmt.price(Cart.getTotal());
+
+      if (!items.length) {
+        list.innerHTML = `<div class="empty-state"><div class="empty-state-icon">🛒</div><h3>Cart is empty</h3><p>Add some uniforms to get started!</p></div>`;
+        return;
+      }
+      list.innerHTML = items.map(item => {
+        const u = item.uniform;
+        return `
+          <div class="cart-item">
+            <div class="cart-item-img">${catEmojis[u?.category] || '👕'}</div>
+            <div class="cart-item-info">
+              <div class="cart-item-title">${u?.title || 'Uniform'}</div>
+              <div class="cart-item-price">${fmt.price(u?.price || 0)}</div>
+              <div class="cart-item-qty">
+                <button class="qty-btn" onclick="changeQty('${item.uniform_id}', ${(item.quantity || 1) - 1})">−</button>
+                <span style="font-weight:700;min-width:20px;text-align:center">${item.quantity || 1}</span>
+                <button class="qty-btn" onclick="changeQty('${item.uniform_id}', ${(item.quantity || 1) + 1})">+</button>
+                <button class="qty-btn" style="margin-left:auto;color:var(--uv-hot)" onclick="removeCartItem('${item.uniform_id}')">🗑</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function changeQty(uniformId, qty) {
+      await Cart.updateQty(currentUser?.id, uniformId, qty);
+      renderCartSidebar();
+      Cart._updateCount();
+    }
+
+    async function removeCartItem(uniformId) {
+      await Cart.remove(currentUser?.id, uniformId);
+      renderCartSidebar();
+    }
+
+    function toggleCart() {
+      const overlay = document.getElementById('cart-overlay');
+      overlay.classList.toggle('open');
+      if (overlay.classList.contains('open')) renderCartSidebar();
+    }
+
+    function handleCartOverlayClick(e) {
+      if (e.target === document.getElementById('cart-overlay')) toggleCart();
+    }
+
+    function goToCheckout() {
+      if (!Cart.getCount()) { showToast('Your cart is empty!', 'error'); return; }
+      if (!currentUser) { showToast('Please sign in to checkout', 'info'); window.location.href = 'index.html'; return; }
+      window.location.href = 'checkout.html';
+    }
+
+    init();
+  </script>
+</body>
+</html>
+

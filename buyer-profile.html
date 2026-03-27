@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UniVysion — My Profile</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        .profile-page { max-width: 860px; margin: 0 auto; }
+        .profile-grid { display: grid; grid-template-columns: 260px 1fr; gap: 24px; align-items: start; }
+        @media (max-width: 760px) { .profile-grid { grid-template-columns: 1fr; } }
+
+        .profile-side-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 28px; text-align: center; }
+        .profile-main-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 28px; }
+
+        .avatar-wrap { position: relative; width: 110px; height: 110px; margin: 0 auto 18px; cursor: pointer; }
+        .avatar-circle { width: 110px; height: 110px; border-radius: 50%; background: var(--bg-elevated); border: 3px solid var(--uv-green); display: flex; align-items: center; justify-content: center; font-size: 2.5rem; font-family: 'Barlow Condensed', sans-serif; font-weight: 900; color: var(--uv-green); overflow: hidden; }
+        .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
+        .avatar-overlay { position: absolute; inset: 0; border-radius: 50%; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s; font-size: 0.75rem; color: #fff; font-weight: 600; flex-direction: column; gap: 4px; }
+        .avatar-wrap:hover .avatar-overlay { opacity: 1; }
+        .avatar-wrap input[type=file] { position: absolute; inset: 0; border-radius: 50%; opacity: 0; cursor: pointer; z-index: 2; }
+
+        .profile-name-big { font-family: 'Barlow Condensed', sans-serif; font-size: 1.5rem; font-weight: 900; margin-bottom: 4px; }
+        .profile-email-small { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 16px; }
+
+        .pstat { background: var(--bg-elevated); border-radius: var(--radius-sm); padding: 10px 14px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+        .pstat-label { font-size: 0.78rem; color: var(--text-muted); }
+        .pstat-val { font-family: 'Barlow Condensed', sans-serif; font-size: 1.1rem; font-weight: 900; color: var(--uv-green); }
+
+        .section-title { font-family: 'Barlow Condensed', sans-serif; font-size: 1.05rem; font-weight: 700; margin-bottom: 18px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    </style>
+</head>
+<body>
+<header id="navbar" class="navbar"></header>
+
+<main class="section page-container">
+    <div class="profile-page">
+        <div style="margin-bottom:28px">
+            <h1 style="margin-bottom:6px">My Profile</h1>
+            <p>Manage your account information</p>
+        </div>
+
+        <div class="profile-grid">
+            <!-- Left: Avatar + Info -->
+            <div class="profile-side-card">
+                <div class="avatar-wrap">
+                    <div class="avatar-circle" id="avatar-display"><span id="avatar-initials">?</span></div>
+                    <div class="avatar-overlay">📷<span>Change</span></div>
+                    <input type="file" accept="image/*" id="avatar-file" onchange="previewAvatar(this)" />
+                </div>
+                <div class="profile-name-big" id="display-name">Loading...</div>
+                <div class="profile-email-small" id="display-email"></div>
+                <span class="badge badge-blue" style="margin-bottom:20px;display:inline-flex">🛍 Buyer</span>
+
+                <div id="profile-stats">
+                    <div class="pstat"><span class="pstat-label">Total Orders</span><span class="pstat-val" id="stat-orders">—</span></div>
+                    <div class="pstat"><span class="pstat-label">Delivered</span><span class="pstat-val" id="stat-delivered">—</span></div>
+                    <div class="pstat"><span class="pstat-label">Total Spent</span><span class="pstat-val" id="stat-spent">—</span></div>
+                </div>
+
+                <div style="margin-top:20px">
+                    <a href="orders.html" class="btn btn-ghost btn-sm btn-full">📦 My Orders</a>
+                    <a href="shop.html" class="btn btn-ghost btn-sm btn-full" style="margin-top:8px">🛍 Shop</a>
+                </div>
+            </div>
+
+            <!-- Right: Edit Form -->
+            <div>
+                <div class="profile-main-card">
+                    <div class="section-title">✏️ Edit Profile</div>
+                    <div style="display:flex;flex-direction:column;gap:16px">
+                        <div class="form-group">
+                            <label class="form-label">Full Name *</label>
+                            <input class="form-input" id="field-name" placeholder="e.g. Juan dela Cruz" />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Email</label>
+                            <input class="form-input" id="field-email" disabled style="opacity:0.5" />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Phone Number</label>
+                            <input class="form-input" id="field-phone" placeholder="09XX XXX XXXX" />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Default Address</label>
+                            <input class="form-input" id="field-address" placeholder="Street, Barangay, City" />
+                        </div>
+                        <div id="profile-error" class="form-error" style="display:none"></div>
+                        <div style="display:flex;gap:10px">
+                            <button class="btn btn-primary" onclick="saveProfile()" id="save-btn">💾 Save Changes</button>
+                            <button class="btn btn-ghost" onclick="loadProfile()">↺ Discard</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="profile-main-card" style="margin-top:20px">
+                    <div class="section-title">🔒 Change Password</div>
+                    <div style="display:flex;flex-direction:column;gap:14px">
+                        <div class="form-group">
+                            <label class="form-label">New Password</label>
+                            <input class="form-input" type="password" id="field-pw" placeholder="Min. 6 characters" />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Confirm Password</label>
+                            <input class="form-input" type="password" id="field-pw2" placeholder="Re-enter password" />
+                        </div>
+                        <div>
+                            <button class="btn btn-outline" onclick="changePassword()" id="pw-btn">Update Password</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div class="toast-container" id="toast-container"></div>
+<script src="supabase.js"></script>
+<script src="utils.js"></script>
+<script>
+    let currentUser = null;
+    let avatarDataUrl = null;
+
+    async function init() {
+        currentUser = await getCurrentUser();
+        if (!currentUser) { window.location.href = 'index.html'; return; }
+        const role = await getUserRole(currentUser.id);
+        if (role !== 'buyer') { window.location.href = 'index.html'; return; }
+
+        renderNavbar('profile', currentUser);
+        document.getElementById('field-email').value = currentUser.email || '';
+        document.getElementById('display-email').textContent = currentUser.email || '';
+
+        await loadProfile();
+        await loadStats();
+        await Cart.load(currentUser.id);
+        Cart._updateCount();
+    }
+
+    async function loadProfile() {
+        const { data } = await sb.from('profiles')
+            .select('full_name, avatar_url, phone, address')
+            .eq('id', currentUser.id).single();
+
+        const name = data?.full_name || currentUser.email?.split('@')[0] || 'Buyer';
+        const initials = name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+
+        document.getElementById('field-name').value = name;
+        document.getElementById('field-phone').value = data?.phone || '';
+        document.getElementById('field-address').value = data?.address || '';
+        document.getElementById('display-name').textContent = name;
+        document.getElementById('avatar-initials').textContent = initials;
+
+        if (data?.avatar_url) {
+            const wrap = document.getElementById('avatar-display');
+            wrap.innerHTML = `<img src="${data.avatar_url}" />`;
+        }
+    }
+
+    async function loadStats() {
+        try {
+            const { data: orders } = await sb.from('orders')
+                .select('id, total, status').eq('buyer_id', currentUser.id);
+            const total = (orders || []).length;
+            const delivered = (orders || []).filter(o => o.status === 'delivered').length;
+            const spent = (orders || []).reduce((s, o) => s + (o.total || 0), 0);
+            document.getElementById('stat-orders').textContent = total;
+            document.getElementById('stat-delivered').textContent = delivered;
+            document.getElementById('stat-spent').textContent = `₱${Number(spent).toLocaleString()}`;
+        } catch {
+            document.getElementById('stat-orders').textContent = '—';
+        }
+    }
+
+    function previewAvatar(input) {
+        if (!input.files?.[0]) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+            avatarDataUrl = e.target.result;
+            document.getElementById('avatar-display').innerHTML = `<img src="${avatarDataUrl}" />`;
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+
+    async function saveProfile() {
+        const name = document.getElementById('field-name').value.trim();
+        const phone = document.getElementById('field-phone').value.trim();
+        const address = document.getElementById('field-address').value.trim();
+        const errEl = document.getElementById('profile-error');
+        errEl.style.display = 'none';
+
+        if (!name) { errEl.textContent = 'Full name is required.'; errEl.style.display = 'block'; return; }
+
+        const btn = document.getElementById('save-btn');
+        btn.textContent = 'Saving...'; btn.disabled = true;
+
+        try {
+            const payload = { full_name: name, phone, address };
+            if (avatarDataUrl) payload.avatar_url = avatarDataUrl;
+
+            const { data, error } = await sb.from('profiles').update(payload).eq('id', currentUser.id);
+            if (error) {
+                console.error("Profile update error:", error);
+                errEl.textContent = 'Failed to save: ' + error.message;
+                errEl.style.display = 'block';
+            } else {
+                document.getElementById('display-name').textContent = name;
+                const initials = name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+                const initEl = document.getElementById('avatar-initials');
+                if (initEl) initEl.textContent = initials;
+                showToast('Profile saved successfully!', 'success');
+            }
+        } catch (err) {
+            console.error("Crash during profile save:", err);
+            errEl.textContent = 'Unexpected error: ' + err.message;
+            errEl.style.display = 'block';
+        }
+
+        btn.textContent = '💾 Save Changes'; btn.disabled = false;
+    }
+
+    async function changePassword() {
+        const pw = document.getElementById('field-pw').value;
+        const pw2 = document.getElementById('field-pw2').value;
+        if (!pw) { showToast('Enter a new password', 'error'); return; }
+        if (pw.length < 6) { showToast('Password must be at least 6 characters', 'error'); return; }
+        if (pw !== pw2) { showToast('Passwords do not match', 'error'); return; }
+
+        const btn = document.getElementById('pw-btn');
+        btn.textContent = 'Updating...'; btn.disabled = true;
+        const { error } = await sb.auth.updateUser({ password: pw });
+        if (error) {
+            showToast('Failed: ' + error.message, 'error');
+        } else {
+            document.getElementById('field-pw').value = '';
+            document.getElementById('field-pw2').value = '';
+            showToast('Password updated!', 'success');
+        }
+        btn.textContent = 'Update Password'; btn.disabled = false;
+    }
+
+    function toggleCart() {
+        document.getElementById('cart-overlay')?.classList.toggle('open');
+    }
+
+    init();
+</script>
+</body>
+</html>
+

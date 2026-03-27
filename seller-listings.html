@@ -1,0 +1,696 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UniVysion — My Listings</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        .seller-layout {
+            display: grid;
+            grid-template-columns: 240px 1fr;
+            min-height: 100vh;
+        }
+
+        .seller-sidebar {
+            background: var(--bg-dark);
+            border-right: 1px solid var(--border);
+            padding: 24px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px 24px;
+            font-family: 'Barlow Condensed', sans-serif;
+            font-size: 1.3rem;
+            font-weight: 900;
+        }
+
+        .sidebar-brand .logo-icon {
+            width: 30px;
+            height: 30px;
+            background: var(--uv-green);
+            border-radius: 6px;
+            display: grid;
+            place-items: center;
+            font-size: 0.9rem;
+            color: var(--bg-void);
+            flex-shrink: 0;
+        }
+
+        .sidebar-brand span {
+            color: var(--uv-green);
+        }
+
+        .sidebar-section-label {
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--text-dim);
+            padding: 8px 12px 4px;
+            margin-top: 12px;
+        }
+
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .sidebar-link:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-primary);
+        }
+
+        .sidebar-link.active {
+            background: rgba(0, 255, 180, 0.08);
+            color: var(--uv-green);
+            font-weight: 600;
+        }
+
+        .sidebar-link .icon {
+            width: 20px;
+            text-align: center;
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+
+        .sidebar-footer {
+            margin-top: auto;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+        }
+
+        .seller-badge {
+            background: rgba(0, 255, 180, 0.1);
+            border: 1px solid rgba(0, 255, 180, 0.2);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            margin-bottom: 12px;
+        }
+
+        .seller-badge-name {
+            font-weight: 700;
+            font-size: 0.9rem;
+            margin-bottom: 2px;
+        }
+
+        .seller-badge-role {
+            font-size: 0.72rem;
+            color: var(--uv-green);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .seller-main {
+            background: var(--bg-void);
+            padding: 32px clamp(16px, 3vw, 40px);
+            overflow-y: auto;
+        }
+
+        /* LISTING GRID */
+        .listing-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 20px;
+        }
+
+        .listing-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            transition: var(--transition);
+        }
+
+        .listing-card:hover {
+            border-color: rgba(0, 255, 180, 0.2);
+        }
+
+        .listing-img {
+            width: 100%;
+            height: 180px;
+            background: var(--bg-elevated);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3.5rem;
+            position: relative;
+        }
+
+        .listing-status-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+        }
+
+        .listing-body {
+            padding: 16px;
+        }
+
+        .listing-title {
+            font-family: 'Barlow Condensed', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .listing-meta {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        .listing-price {
+            font-family: 'Barlow Condensed', sans-serif;
+            font-size: 1.4rem;
+            font-weight: 900;
+            color: var(--uv-green);
+        }
+
+        .listing-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 14px;
+        }
+
+        /* ADD/EDIT MODAL */
+        .listing-form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        @media (max-width: 600px) {
+            .listing-form-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .img-upload-zone {
+            border: 2px dashed var(--border);
+            border-radius: var(--radius-sm);
+            padding: 32px;
+            text-align: center;
+            cursor: pointer;
+            transition: var(--transition);
+            background: var(--bg-elevated);
+            position: relative;
+        }
+
+        .img-upload-zone:hover {
+            border-color: var(--uv-green);
+            background: rgba(0, 255, 180, 0.04);
+        }
+
+        .img-upload-zone input {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .img-preview {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            border-radius: var(--radius-sm);
+            display: none;
+        }
+
+        /* FILTER BAR */
+        .listings-toolbar {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .tab-pills {
+            display: flex;
+            gap: 4px;
+            background: var(--bg-card);
+            padding: 4px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+        }
+
+        .tab-pill {
+            padding: 7px 16px;
+            border-radius: 4px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            color: var(--text-muted);
+            transition: var(--transition);
+            border: none;
+            background: none;
+        }
+
+        .tab-pill.active {
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+        }
+
+        .stock-warning {
+            color: var(--uv-hot);
+            font-weight: 700;
+        }
+
+        .delete-confirm {
+            background: rgba(255, 61, 113, 0.08);
+            border: 1px solid rgba(255, 61, 113, 0.2);
+            border-radius: var(--radius-sm);
+            padding: 16px;
+        }
+
+        @media (max-width: 900px) {
+            .seller-sidebar {
+                display: none;
+            }
+
+            .seller-layout {
+                display: block;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- ADD/EDIT LISTING MODAL -->
+    <div class="modal-overlay" id="listing-modal">
+        <div class="modal" style="max-width:640px">
+            <div class="modal-header">
+                <h3 class="modal-title" id="listing-modal-title">Add New Listing</h3>
+                <button class="modal-close" onclick="closeModal('listing-modal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="edit-id" />
+
+                <!-- Image Upload -->
+                <div class="form-group">
+                    <label class="form-label">Product Image</label>
+                    <div class="img-upload-zone" id="upload-zone" onclick="document.getElementById('img-file').click()">
+                        <input type="file" id="img-file" accept="image/*" onchange="previewImage(this)"
+                            style="display:none" />
+                        <img id="img-preview" class="img-preview" />
+                        <div id="upload-placeholder">
+                            <div style="font-size:2rem;margin-bottom:8px">📷</div>
+                            <div style="font-weight:600;margin-bottom:4px">Click to upload image</div>
+                            <div style="font-size:0.78rem;color:var(--text-dim)">PNG, JPG up to 5MB</div>
+                        </div>
+                    </div>
+                    <input type="text" id="edit-image-url" class="form-input" placeholder="Or paste image URL..."
+                        style="margin-top:8px" />
+                </div>
+
+                <div class="listing-form-grid">
+                    <div class="form-group" style="grid-column:1/-1">
+                        <label class="form-label">Title *</label>
+                        <input type="text" id="edit-title" class="form-input"
+                            placeholder="e.g. Varsity UV Sport Jersey" />
+                    </div>
+                    <div class="form-group" style="grid-column:1/-1">
+                        <label class="form-label">Description</label>
+                        <textarea id="edit-description" class="form-textarea"
+                            placeholder="Describe your uniform, its condition, any special features..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Category *</label>
+                        <select id="edit-category" class="form-select">
+                            <option value="">Select category</option>
+                            <option>Girls UV Uniform</option>
+                            <option>Boys Uniform</option>
+                            <option>PE Uniform</option>
+                            <option>Crim Uniform</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Size *</label>
+                        <select id="edit-size" class="form-select">
+                            <option value="">Select size</option>
+                            <option>XS</option>
+                            <option>S</option>
+                            <option>M</option>
+                            <option>L</option>
+                            <option>XL</option>
+                            <option>XXL</option>
+                            <option>XXXL</option>
+                            <option>Free Size</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Condition *</label>
+                        <select id="edit-condition" class="form-select">
+                            <option value="">Select condition</option>
+                            <option value="new">New</option>
+                            <option value="like_new">Like New</option>
+                            <option value="good">Good</option>
+                            <option value="fair">Fair</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Stock Quantity *</label>
+                        <input type="number" id="edit-stock" class="form-input" placeholder="1" min="1" />
+                    </div>
+                    <div class="form-group" style="grid-column:1/-1">
+                        <label class="form-label">Price (₱) *</label>
+                        <input type="number" id="edit-price" class="form-input" placeholder="0.00" min="0"
+                            step="0.01" />
+                    </div>
+                </div>
+
+                <div id="form-error" class="form-error" style="display:none"></div>
+
+                <div style="display:flex;gap:10px;justify-content:flex-end">
+                    <button class="btn btn-ghost" onclick="closeModal('listing-modal')">Cancel</button>
+                    <button class="btn btn-primary" onclick="saveListing()" id="save-btn">Save Listing</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DELETE CONFIRM MODAL -->
+    <div class="modal-overlay" id="delete-modal">
+        <div class="modal" style="max-width:420px">
+            <div class="modal-header">
+                <h3 class="modal-title">Delete Listing</h3>
+                <button class="modal-close" onclick="closeModal('delete-modal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="delete-confirm">
+                    <p style="color:var(--uv-hot);font-weight:600;margin-bottom:8px">⚠️ Are you sure?</p>
+                    <p>This will permanently delete "<span id="delete-title"></span>". This action cannot be undone.</p>
+                </div>
+                <div style="display:flex;gap:10px;justify-content:flex-end">
+                    <button class="btn btn-ghost" onclick="closeModal('delete-modal')">Cancel</button>
+                    <button class="btn btn-danger" onclick="confirmDelete()" id="delete-btn">Delete Listing</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="seller-layout">
+        <aside class="seller-sidebar">
+            <div class="sidebar-brand">
+                <div class="logo-icon">⚡</div>Uni<span>Vysion</span>
+            </div>
+            <div class="sidebar-section-label">Overview</div>
+            <a class="sidebar-link" href="Seller-dashboard.html"><span class="icon">📊</span> Dashboard</a>
+            <a class="sidebar-link active" href="seller-listings.html"><span class="icon">👕</span> My Listings</a>
+            <a class="sidebar-link" href="seller-orders.html"><span class="icon">📦</span> Orders</a>
+            <div class="sidebar-section-label">Store</div>
+            <a class="sidebar-link" href="seller-analytics.html"><span class="icon">📈</span> Analytics</a>
+            <div class="sidebar-section-label">Account</div>
+            <a class="sidebar-link" href="seller-shop.html"><span class="icon">🛒</span> View Shop</a>
+            <a class="sidebar-link" href="seller-profile.html"><span class="icon">👤</span> My Profile</a>
+            <div class="sidebar-footer">
+                <div class="seller-badge">
+                    <div class="seller-badge-name" id="seller-name">Loading...</div>
+                    <div class="seller-badge-role">⚡ Seller Account</div>
+                </div>
+                <a class="sidebar-link" onclick="signOut()"><span class="icon">🚪</span> Sign Out</a>
+            </div>
+        </aside>
+
+        <main class="seller-main">
+            <div
+                style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:12px;">
+                <div>
+                    <h2 style="margin-bottom:6px">My Listings</h2>
+                    <p>Manage all your UV uniform listings</p>
+                </div>
+                <button class="btn btn-primary" onclick="openAddModal()">➕ Add New Listing</button>
+            </div>
+
+            <!-- Toolbar -->
+            <div class="listings-toolbar">
+                <div class="tab-pills">
+                    <button class="tab-pill active" onclick="filterTab('all',this)">All</button>
+                    <button class="tab-pill" onclick="filterTab('active',this)">Active</button>
+                    <button class="tab-pill" onclick="filterTab('low_stock',this)">Low Stock</button>
+                    <button class="tab-pill" onclick="filterTab('inactive',this)">Inactive</button>
+                </div>
+                <input type="text" class="form-input" id="search-listings" placeholder="🔍 Search listings..."
+                    oninput="applyListingFilters()" style="flex:1;min-width:180px;max-width:280px" />
+            </div>
+
+            <div style="margin-bottom:16px;font-size:0.85rem;color:var(--text-muted)" id="listing-count"></div>
+
+            <!-- Grid -->
+            <div class="listing-grid" id="listing-grid">
+                <div class="listing-card skeleton" style="height:320px"></div>
+                <div class="listing-card skeleton" style="height:320px"></div>
+                <div class="listing-card skeleton" style="height:320px"></div>
+            </div>
+        </main>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+    <script src="supabase.js"></script>
+    <script src="utils.js"></script>
+    <script>
+        const catEmojis = { 'Girls UV Uniform': '👧', 'Boys Uniform': '👦', 'PE Uniform': '🏃', 'Crim Uniform': '👮' };
+        let currentUser = null;
+        let allListings = [];
+        let activeTab = 'all';
+        let deleteTargetId = null;
+
+
+
+        const conditionColors = { new: 'badge-green', like_new: 'badge-blue', good: 'badge-purple', fair: 'badge-muted' };
+
+        async function init() {
+            const auth = await requireRole('seller');
+            if (!auth) return;
+            currentUser = auth.user;
+            const { data: profile } = await sb.from('profiles').select('full_name').eq('id', currentUser.id).single();
+            document.getElementById('seller-name').textContent = profile?.full_name || currentUser.email;
+
+            // Check for #new hash
+            if (window.location.hash === '#new') openAddModal();
+
+            await loadListings();
+        }
+
+        async function loadListings() {
+            const { data, error } = await sb.from('uniforms')
+                .select('*')
+                .eq('seller_id', currentUser.id)
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                showToast('Failed to load listings.', 'error');
+                allListings = [];
+            } else {
+                allListings = data || [];
+            }
+            applyListingFilters();
+        }
+
+        function applyListingFilters() {
+            const q = document.getElementById('search-listings').value.toLowerCase();
+            let filtered = allListings.filter(l => {
+                const matchTab = activeTab === 'all' ? true :
+                    activeTab === 'active' ? l.is_active :
+                        activeTab === 'low_stock' ? (l.stock <= 3) :
+                            activeTab === 'inactive' ? !l.is_active : true;
+                const matchQ = !q || l.title.toLowerCase().includes(q) || l.category?.toLowerCase().includes(q);
+                return matchTab && matchQ;
+            });
+            document.getElementById('listing-count').textContent = `${filtered.length} listing${filtered.length !== 1 ? 's' : ''}`;
+            renderListings(filtered);
+        }
+
+        function renderListings(listings) {
+            const grid = document.getElementById('listing-grid');
+            if (!listings.length) {
+                grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">👕</div><h3>No listings found</h3><p>Add your first UV uniform listing to start selling!</p><button class="btn btn-primary" style="margin-top:16px" onclick="openAddModal()">➕ Add Listing</button></div>`;
+                return;
+            }
+            grid.innerHTML = listings.map(l => `
+        <div class="listing-card">
+          <div class="listing-img">
+            ${l.image_url ? `<img src="${l.image_url}" style="width:100%;height:100%;object-fit:cover" />` : (catEmojis[l.category] || '👕')}
+            <div class="listing-status-badge">
+              <span class="badge ${l.is_active ? 'badge-green' : 'badge-muted'}">${l.is_active ? 'Active' : 'Inactive'}</span>
+            </div>
+          </div>
+          <div class="listing-body">
+            <div class="listing-title">${l.title}</div>
+            <div class="listing-meta">
+              ${l.category ? `<span class="badge badge-blue">${l.category}</span>` : ''}
+              ${l.size ? `<span class="badge badge-muted">${l.size}</span>` : ''}
+              ${l.condition ? `<span class="badge ${conditionColors[l.condition] || 'badge-muted'}">${fmt.condition(l.condition)}</span>` : ''}
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div class="listing-price">${fmt.price(l.price)}</div>
+              <div style="font-size:0.82rem;${l.stock <= 3 ? 'color:var(--uv-hot);font-weight:700' : ''}">${l.stock <= 3 ? '⚠️ ' : ''}Stock: ${l.stock}</div>
+            </div>
+            <div class="listing-actions">
+              <button class="btn btn-outline btn-sm" style="flex:1" onclick="openEditModal('${l.id}')">✏️ Edit</button>
+              <button class="btn btn-ghost btn-sm" onclick="toggleActive('${l.id}',${!l.is_active})">${l.is_active ? '⏸ Pause' : '▶ Activate'}</button>
+              <button class="btn btn-sm" style="background:rgba(255,61,113,0.1);color:var(--uv-hot);border:1px solid rgba(255,61,113,0.2)" onclick="openDeleteModal('${l.id}','${l.title.replace(/'/g, "\\'")}')">🗑</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+        }
+
+        function openAddModal() {
+            document.getElementById('listing-modal-title').textContent = 'Add New Listing';
+            document.getElementById('edit-id').value = '';
+            ['edit-title', 'edit-description', 'edit-image-url', 'edit-stock', 'edit-price'].forEach(id => document.getElementById(id).value = '');
+            ['edit-category', 'edit-size', 'edit-condition'].forEach(id => document.getElementById(id).value = '');
+            document.getElementById('img-preview').style.display = 'none';
+            document.getElementById('upload-placeholder').style.display = 'block';
+            document.getElementById('form-error').style.display = 'none';
+            openModal('listing-modal');
+        }
+
+        function openEditModal(id) {
+            const l = allListings.find(x => x.id === id);
+            if (!l) return;
+            document.getElementById('listing-modal-title').textContent = 'Edit Listing';
+            document.getElementById('edit-id').value = l.id;
+            document.getElementById('edit-title').value = l.title || '';
+            document.getElementById('edit-description').value = l.description || '';
+            document.getElementById('edit-category').value = l.category || '';
+            document.getElementById('edit-size').value = l.size || '';
+            document.getElementById('edit-condition').value = l.condition || '';
+            document.getElementById('edit-stock').value = l.stock || 1;
+            document.getElementById('edit-price').value = l.price || '';
+            document.getElementById('edit-image-url').value = l.image_url || '';
+            if (l.image_url) {
+                document.getElementById('img-preview').src = l.image_url;
+                document.getElementById('img-preview').style.display = 'block';
+                document.getElementById('upload-placeholder').style.display = 'none';
+            } else {
+                document.getElementById('img-preview').style.display = 'none';
+                document.getElementById('upload-placeholder').style.display = 'block';
+            }
+            document.getElementById('form-error').style.display = 'none';
+            openModal('listing-modal');
+        }
+
+        function previewImage(input) {
+            if (!input.files?.[0]) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const dataUrl = e.target.result;
+                document.getElementById('img-preview').src = dataUrl;
+                document.getElementById('img-preview').style.display = 'block';
+                document.getElementById('upload-placeholder').style.display = 'none';
+                // Store base64 so it saves and displays for buyers/sellers
+                document.getElementById('edit-image-url').value = dataUrl;
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+
+        async function saveListing() {
+            const id = document.getElementById('edit-id').value;
+            const title = document.getElementById('edit-title').value.trim();
+            const category = document.getElementById('edit-category').value;
+            const size = document.getElementById('edit-size').value;
+            const condition = document.getElementById('edit-condition').value;
+            const price = parseFloat(document.getElementById('edit-price').value);
+            const stock = parseInt(document.getElementById('edit-stock').value);
+            const description = document.getElementById('edit-description').value.trim();
+            const image_url = document.getElementById('edit-image-url').value.trim() || null;
+            const errEl = document.getElementById('form-error');
+            errEl.style.display = 'none';
+
+            if (!title) { errEl.textContent = 'Title is required.'; errEl.style.display = 'block'; return; }
+            if (!category) { errEl.textContent = 'Please select a category.'; errEl.style.display = 'block'; return; }
+            if (!size) { errEl.textContent = 'Please select a size.'; errEl.style.display = 'block'; return; }
+            if (!condition) { errEl.textContent = 'Please select a condition.'; errEl.style.display = 'block'; return; }
+            if (isNaN(price) || price <= 0) { errEl.textContent = 'Please enter a valid price.'; errEl.style.display = 'block'; return; }
+            if (isNaN(stock) || stock < 1) { errEl.textContent = 'Stock must be at least 1.'; errEl.style.display = 'block'; return; }
+
+            const btn = document.getElementById('save-btn');
+            btn.textContent = 'Saving...'; btn.disabled = true;
+
+            const payload = { title, category, size, condition, price, stock, description, image_url, is_active: true, seller_id: currentUser.id };
+
+            try {
+                if (id) {
+                    const { error } = await sb.from('uniforms').update(payload).eq('id', id).eq('seller_id', currentUser.id);
+                    if (error) throw error;
+                    const idx = allListings.findIndex(l => l.id === id);
+                    if (idx !== -1) allListings[idx] = { ...allListings[idx], ...payload };
+                    showToast('Listing updated successfully!', 'success');
+                } else {
+                    const { data, error } = await sb.from('uniforms').insert(payload).select().single();
+                    if (error) throw error;
+                    allListings.unshift(data);
+                    showToast('Listing added!', 'success');
+                }
+            } catch (err) {
+                errEl.textContent = 'Failed to save listing. Please try again.';
+                errEl.style.display = 'block';
+                btn.textContent = 'Save Listing'; btn.disabled = false;
+                return;
+            }
+
+            btn.textContent = 'Save Listing'; btn.disabled = false;
+            closeModal('listing-modal');
+            applyListingFilters();
+        }
+
+        function openDeleteModal(id, title) {
+            deleteTargetId = id;
+            document.getElementById('delete-title').textContent = title;
+            openModal('delete-modal');
+        }
+
+        async function confirmDelete() {
+            if (!deleteTargetId) return;
+            const btn = document.getElementById('delete-btn');
+            btn.textContent = 'Deleting...'; btn.disabled = true;
+            try {
+                await sb.from('uniforms').delete().eq('id', deleteTargetId).eq('seller_id', currentUser.id);
+            } catch { }
+            allListings = allListings.filter(l => l.id !== deleteTargetId);
+            showToast('Listing deleted', 'success');
+            btn.textContent = 'Delete Listing'; btn.disabled = false;
+            deleteTargetId = null;
+            closeModal('delete-modal');
+            applyListingFilters();
+        }
+
+        async function toggleActive(id, newState) {
+            try {
+                await sb.from('uniforms').update({ is_active: newState }).eq('id', id).eq('seller_id', currentUser.id);
+            } catch { }
+            const listing = allListings.find(l => l.id === id);
+            if (listing) listing.is_active = newState;
+            showToast(`Listing ${newState ? 'activated' : 'paused'}`, 'success');
+            applyListingFilters();
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

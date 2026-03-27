@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UniVysion — Seller Profile</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        .seller-layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+        .seller-sidebar { background: var(--bg-dark); border-right: 1px solid var(--border); padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+        .sidebar-brand { display: flex; align-items: center; gap: 10px; padding: 8px 12px 24px; font-family: 'Barlow Condensed', sans-serif; font-size: 1.3rem; font-weight: 900; }
+        .sidebar-brand .logo-icon { width: 30px; height: 30px; background: var(--uv-green); border-radius: 6px; display: grid; place-items: center; font-size: 0.9rem; color: var(--bg-void); flex-shrink: 0; }
+        .sidebar-brand span { color: var(--uv-green); }
+        .sidebar-section-label { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-dim); padding: 8px 12px 4px; margin-top: 12px; }
+        .sidebar-link { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); color: var(--text-muted); font-size: 0.88rem; font-weight: 500; cursor: pointer; transition: var(--transition); }
+        .sidebar-link:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+        .sidebar-link.active { background: rgba(0,255,180,0.08); color: var(--uv-green); font-weight: 600; }
+        .sidebar-link .icon { width: 20px; text-align: center; font-size: 1rem; flex-shrink: 0; }
+        .sidebar-footer { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); }
+        .seller-badge { background: rgba(0,255,180,0.1); border: 1px solid rgba(0,255,180,0.2); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 12px; }
+        .seller-badge-name { font-weight: 700; font-size: 0.9rem; margin-bottom: 2px; }
+        .seller-badge-role { font-size: 0.72rem; color: var(--uv-green); text-transform: uppercase; letter-spacing: 0.08em; }
+        .seller-main { background: var(--bg-void); padding: 32px clamp(16px,3vw,40px); overflow-y: auto; }
+
+        .profile-layout { display: grid; grid-template-columns: 280px 1fr; gap: 28px; align-items: start; }
+        @media (max-width: 860px) { .profile-layout { grid-template-columns: 1fr; } }
+
+        .profile-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 28px; }
+
+        .avatar-wrap { position: relative; width: 120px; height: 120px; margin: 0 auto 20px; cursor: pointer; }
+        .avatar-img { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; background: var(--bg-elevated); display: flex; align-items: center; justify-content: center; font-size: 3rem; font-family: 'Barlow Condensed', sans-serif; font-weight: 900; color: var(--uv-green); border: 3px solid var(--uv-green); }
+        .avatar-overlay { position: absolute; inset: 0; border-radius: 50%; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s; font-size: 0.75rem; color: #fff; font-weight: 600; flex-direction: column; gap: 4px; }
+        .avatar-wrap:hover .avatar-overlay { opacity: 1; }
+        .avatar-wrap input[type=file] { position: absolute; inset: 0; border-radius: 50%; opacity: 0; cursor: pointer; z-index: 2; }
+
+        .profile-name-display { text-align: center; font-family: 'Barlow Condensed', sans-serif; font-size: 1.6rem; font-weight: 900; margin-bottom: 4px; }
+        .profile-role-display { text-align: center; font-size: 0.78rem; color: var(--uv-green); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 20px; }
+        .profile-stat-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 20px; }
+        .profile-stat { background: var(--bg-elevated); border-radius: var(--radius-sm); padding: 12px; text-align: center; }
+        .profile-stat-num { font-family: 'Barlow Condensed', sans-serif; font-size: 1.4rem; font-weight: 900; color: var(--uv-green); }
+        .profile-stat-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
+
+        .section-title { font-family: 'Barlow Condensed', sans-serif; font-size: 1.1rem; font-weight: 700; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+
+        @media (max-width: 900px) { .seller-sidebar { display: none; } .seller-layout { display: block; } }
+    </style>
+</head>
+<body>
+<div class="seller-layout">
+    <aside class="seller-sidebar">
+        <div class="sidebar-brand"><div class="logo-icon">⚡</div>Uni<span>Vysion</span></div>
+        <div class="sidebar-section-label">Overview</div>
+        <a class="sidebar-link" href="Seller-dashboard.html"><span class="icon">📊</span> Dashboard</a>
+        <a class="sidebar-link" href="seller-listings.html"><span class="icon">👕</span> My Listings</a>
+        <a class="sidebar-link" href="seller-orders.html"><span class="icon">📦</span> Orders</a>
+        <div class="sidebar-section-label">Store</div>
+        <a class="sidebar-link" href="seller-analytics.html"><span class="icon">📈</span> Analytics</a>
+        <div class="sidebar-section-label">Account</div>
+        <a class="sidebar-link" href="seller-shop.html"><span class="icon">🛒</span> View Shop</a>
+        <a class="sidebar-link active" href="seller-profile.html"><span class="icon">👤</span> My Profile</a>
+        <div class="sidebar-footer">
+            <div class="seller-badge">
+                <div class="seller-badge-name" id="seller-name">Loading...</div>
+                <div class="seller-badge-role">⚡ Seller Account</div>
+            </div>
+            <a class="sidebar-link" onclick="signOut()" style="cursor:pointer"><span class="icon">🚪</span> Sign Out</a>
+        </div>
+    </aside>
+
+    <main class="seller-main">
+        <div style="margin-bottom:28px">
+            <h2 style="margin-bottom:6px">My Profile</h2>
+            <p>Manage your seller account and public store info</p>
+        </div>
+
+        <div class="profile-layout">
+            <!-- Left: Avatar + Stats -->
+            <div>
+                <div class="profile-card" style="text-align:center">
+                    <div class="avatar-wrap" id="avatar-wrap">
+                        <div class="avatar-img" id="avatar-display"><span id="avatar-initials">?</span></div>
+                        <div class="avatar-overlay">📷<span>Change Photo</span></div>
+                        <input type="file" accept="image/*" id="avatar-file" onchange="previewAvatar(this)" />
+                    </div>
+                    <div class="profile-name-display" id="display-name">Loading...</div>
+                    <div class="profile-role-display">⚡ Verified Seller</div>
+                    <div id="profile-email" style="font-size:0.82rem;color:var(--text-muted);margin-bottom:8px"></div>
+                    <div class="profile-stat-grid" id="profile-stats">
+                        <div class="profile-stat" style="padding:12px 6px"><div class="profile-stat-num" id="stat-listings">—</div><div class="profile-stat-label">Listings</div></div>
+                        <div class="profile-stat" style="padding:12px 6px"><div class="profile-stat-num" id="stat-orders">—</div><div class="profile-stat-label">Orders</div></div>
+                        <div class="profile-stat" style="padding:12px 6px"><div class="profile-stat-num" id="stat-views">—</div><div class="profile-stat-label">Views</div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Edit Form -->
+            <div class="profile-card">
+                <div class="section-title">✏️ Edit Profile Information</div>
+                <div style="display:flex;flex-direction:column;gap:16px">
+                    <div class="form-group">
+                        <label class="form-label">Full Name *</label>
+                        <input class="form-input" id="field-name" placeholder="e.g. Maria Santos" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Email</label>
+                        <input class="form-input" id="field-email" placeholder="your@email.com" disabled style="opacity:0.5" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Location</label>
+                        <input class="form-input" id="field-location" placeholder="e.g. Cebu City, Philippines" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Store Bio</label>
+                        <textarea class="form-textarea" id="field-bio" rows="4" placeholder="Tell buyers about your store, specialties, and what makes you unique..."></textarea>
+                    </div>
+                    <div id="profile-error" class="form-error" style="display:none"></div>
+                    <div style="display:flex;gap:10px">
+                        <button class="btn btn-primary" onclick="saveProfile()" id="save-btn">💾 Save Changes</button>
+                        <button class="btn btn-ghost" onclick="loadProfile()">↺ Discard</button>
+                    </div>
+                </div>
+
+                <div class="divider" style="margin:28px 0"></div>
+
+                <div class="section-title">🔒 Change Password</div>
+                <div style="display:flex;flex-direction:column;gap:14px">
+                    <div class="form-group">
+                        <label class="form-label">New Password</label>
+                        <input class="form-input" type="password" id="field-pw" placeholder="Min. 6 characters" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Confirm Password</label>
+                        <input class="form-input" type="password" id="field-pw2" placeholder="Re-enter new password" />
+                    </div>
+                    <div>
+                        <button class="btn btn-outline" onclick="changePassword()" id="pw-btn">Update Password</button>
+                    </div>
+                </div>
+
+                <div class="divider" style="margin:28px 0"></div>
+                <div class="section-title">👀 Recent Profile Views</div>
+                <div id="recent-views-list" style="display:flex;flex-direction:column;gap:12px">
+                    <div style="font-size:0.85rem;color:var(--text-muted)">Loading views...</div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+<div class="toast-container" id="toast-container"></div>
+<script src="supabase.js"></script>
+<script src="utils.js"></script>
+<script>
+    let currentUser = null;
+    let avatarDataUrl = null;
+
+    async function init() {
+        const auth = await requireRole('seller');
+        if (!auth) return;
+        currentUser = auth.user;
+        document.getElementById('field-email').value = currentUser.email || '';
+        document.getElementById('profile-email').textContent = currentUser.email || '';
+        await loadProfile();
+        await loadStats();
+    }
+
+    async function loadProfile() {
+        const { data } = await sb.from('profiles').select('full_name, avatar_url, bio, location').eq('id', currentUser.id).single();
+        const name = data?.full_name || currentUser.email?.split('@')[0] || 'Seller';
+        const initials = name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+
+        document.getElementById('field-name').value = name;
+        document.getElementById('field-bio').value = data?.bio || '';
+        document.getElementById('field-location').value = data?.location || '';
+        document.getElementById('display-name').textContent = name;
+        document.getElementById('seller-name').textContent = name;
+        document.getElementById('avatar-initials').textContent = initials;
+
+        if (data?.avatar_url) {
+            const img = document.createElement('img');
+            img.src = data.avatar_url;
+            img.style.cssText = 'width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid var(--uv-green)';
+            const wrap = document.getElementById('avatar-display');
+            wrap.innerHTML = '';
+            wrap.appendChild(img);
+        }
+    }
+
+    async function loadStats() {
+        const { data: listings } = await sb.from('uniforms').select('id', { count: 'exact' }).eq('seller_id', currentUser.id);
+        document.getElementById('stat-listings').textContent = listings?.length ?? 0;
+        // Orders count
+        const { data: unifIds } = await sb.from('uniforms').select('id').eq('seller_id', currentUser.id);
+        if (unifIds?.length) {
+            const { data: ois } = await sb.from('order_items').select('order_id').in('uniform_id', unifIds.map(u => u.id));
+            const unique = new Set((ois || []).map(o => o.order_id));
+            document.getElementById('stat-orders').textContent = unique.size;
+        } else {
+            document.getElementById('stat-orders').textContent = 0;
+        }
+
+        // Profile Views Count
+        const { count: views } = await sb.from('profile_views').select('*', { count: 'exact', head: true }).eq('seller_id', currentUser.id);
+        document.getElementById('stat-views').textContent = views ?? 0;
+
+        loadRecentViews();
+    }
+
+    async function loadRecentViews() {
+        const listEl = document.getElementById('recent-views-list');
+        const { data, error } = await sb.from('profile_views')
+            .select('view_date, created_at, profiles:viewer_id(full_name, avatar_url)')
+            .eq('seller_id', currentUser.id)
+            .order('created_at', { ascending: false })
+            .limit(10);
+            
+        if (error || !data || data.length === 0) {
+            listEl.innerHTML = '<div style="font-size:0.85rem;color:var(--text-muted)">No recent views yet. Check back soon!</div>';
+            return;
+        }
+
+        listEl.innerHTML = data.map(v => {
+            const date = new Date(v.created_at).toLocaleDateString();
+            const time = new Date(v.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            const viewer = v.profiles || {};
+            const name = viewer.full_name || 'Anonymous Buyer';
+            const initials = name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+            
+            return `
+                <div style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--bg-elevated);border-radius:var(--radius-sm)">
+                    ${viewer.avatar_url 
+                        ? `<img src="${viewer.avatar_url}" style="width:36px;height:36px;border-radius:50%;object-fit:cover" />`
+                        : `<div style="width:36px;height:36px;border-radius:50%;background:rgba(0,255,180,0.1);color:var(--uv-green);display:grid;place-items:center;font-weight:700;font-size:0.8rem;flex-shrink:0">${initials}</div>`
+                    }
+                    <div style="flex:1">
+                        <div style="font-size:0.9rem;font-weight:600">${name}</div>
+                        <div style="font-size:0.75rem;color:var(--text-muted)">Viewed on ${date} at ${time}</div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function previewAvatar(input) {
+        if (!input.files?.[0]) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+            avatarDataUrl = e.target.result;
+            const wrap = document.getElementById('avatar-display');
+            wrap.innerHTML = `<img src="${avatarDataUrl}" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid var(--uv-green)" />`;
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+
+    async function saveProfile() {
+        const name = document.getElementById('field-name').value.trim();
+        const bio = document.getElementById('field-bio').value.trim();
+        const location = document.getElementById('field-location').value.trim();
+        const errEl = document.getElementById('profile-error');
+        errEl.style.display = 'none';
+
+        if (!name) { errEl.textContent = 'Full name is required.'; errEl.style.display = 'block'; return; }
+
+        const btn = document.getElementById('save-btn');
+        btn.textContent = 'Saving...'; btn.disabled = true;
+
+        try {
+            const payload = { full_name: name, bio, location };
+            if (avatarDataUrl) payload.avatar_url = avatarDataUrl;
+
+            const { data, error } = await sb.from('profiles').update(payload).eq('id', currentUser.id);
+            if (error) {
+                console.error("Profile update error:", error);
+                errEl.textContent = 'Failed to save: ' + error.message;
+                errEl.style.display = 'block';
+            } else {
+                document.getElementById('display-name').textContent = name;
+                document.getElementById('seller-name').textContent = name;
+                const initials = name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+                const initEl = document.getElementById('avatar-initials');
+                if (initEl) initEl.textContent = initials;
+                showToast('Profile saved successfully!', 'success');
+            }
+        } catch (err) {
+            console.error("Crash during profile save:", err);
+            errEl.textContent = 'Unexpected error: ' + err.message;
+            errEl.style.display = 'block';
+        }
+
+        btn.textContent = '💾 Save Changes'; btn.disabled = false;
+    }
+
+    async function changePassword() {
+        const pw = document.getElementById('field-pw').value;
+        const pw2 = document.getElementById('field-pw2').value;
+        if (!pw) { showToast('Enter a new password', 'error'); return; }
+        if (pw.length < 6) { showToast('Password must be at least 6 characters', 'error'); return; }
+        if (pw !== pw2) { showToast('Passwords do not match', 'error'); return; }
+
+        const btn = document.getElementById('pw-btn');
+        btn.textContent = 'Updating...'; btn.disabled = true;
+
+        const { error } = await sb.auth.updateUser({ password: pw });
+        if (error) {
+            showToast('Failed to update password: ' + error.message, 'error');
+        } else {
+            document.getElementById('field-pw').value = '';
+            document.getElementById('field-pw2').value = '';
+            showToast('Password updated successfully!', 'success');
+        }
+        btn.textContent = 'Update Password'; btn.disabled = false;
+    }
+
+    init();
+</script>
+</body>
+</html>
+

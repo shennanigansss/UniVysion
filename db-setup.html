@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniVysion — Database Setup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0a0a0f; color: #e4e4e4; font-family: 'Inter', sans-serif; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .card { background: #111118; border: 1px solid #222230; border-radius: 16px; max-width: 720px; width: 100%; padding: 40px; }
+    .logo { font-family: 'Barlow Condensed', sans-serif; font-size: 1.4rem; font-weight: 900; margin-bottom: 28px; display: flex; align-items: center; gap: 10px; }
+    .logo-icon { width: 32px; height: 32px; background: #00ffb4; border-radius: 8px; display: grid; place-items: center; font-size: 1rem; color: #0a0a0f; }
+    .logo span { color: #00ffb4; }
+    h1 { font-family: 'Barlow Condensed', sans-serif; font-size: 2rem; font-weight: 900; margin-bottom: 10px; }
+    .subtitle { color: #888; font-size: 0.9rem; margin-bottom: 28px; line-height: 1.6; }
+    .alert { background: rgba(255,200,0,0.08); border: 1px solid rgba(255,200,0,0.25); border-radius: 10px; padding: 16px 20px; margin-bottom: 28px; font-size: 0.88rem; color: #ffc800; display: flex; gap: 12px; align-items: flex-start; }
+    .step { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 20px; }
+    .step-num { width: 32px; height: 32px; border-radius: 50%; background: rgba(0,255,180,0.1); border: 1px solid rgba(0,255,180,0.3); display: grid; place-items: center; font-family: 'Barlow Condensed', sans-serif; font-size: 1rem; font-weight: 900; color: #00ffb4; flex-shrink: 0; margin-top: 2px; }
+    .step-body { flex: 1; }
+    .step-title { font-weight: 600; margin-bottom: 4px; font-size: 0.92rem; }
+    .step-desc { font-size: 0.82rem; color: #888; line-height: 1.5; }
+    .sql-box { background: #0d0d14; border: 1px solid #222; border-radius: 10px; padding: 20px; font-family: 'Courier New', monospace; font-size: 0.78rem; color: #ccc; line-height: 1.7; max-height: 280px; overflow-y: auto; white-space: pre; margin-top: 10px; }
+    .btn-row { display: flex; gap: 12px; margin-top: 28px; flex-wrap: wrap; }
+    .btn { padding: 12px 24px; border-radius: 8px; font-size: 0.88rem; font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+    .btn-primary { background: #00ffb4; color: #0a0a0f; }
+    .btn-primary:hover { background: #00e0a0; transform: translateY(-1px); }
+    .btn-outline { background: transparent; color: #00ffb4; border: 1.5px solid rgba(0,255,180,0.4); }
+    .btn-outline:hover { background: rgba(0,255,180,0.08); }
+    .status { margin-top: 20px; padding: 14px 18px; border-radius: 10px; font-size: 0.85rem; display: none; }
+    .status.success { background: rgba(0,255,180,0.08); border: 1px solid rgba(0,255,180,0.3); color: #00ffb4; }
+    .status.error { background: rgba(255,61,113,0.08); border: 1px solid rgba(255,61,113,0.3); color: #ff3d71; }
+    .divider { border: none; border-top: 1px solid #222; margin: 24px 0; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="logo"><div class="logo-icon">⚡</div>Uni<span>Vysion</span> — Database Setup</div>
+
+  <h1>Fix Seller Orders Visibility</h1>
+  <p class="subtitle">Buyer orders are not showing in the Seller dashboard because Supabase Row Level Security (RLS) policies are missing on the <code>order_items</code> table. This one-time setup fixes that.</p>
+
+  <div class="alert">
+    ⚠️ <div>This only needs to be run <strong>once</strong>. After running, seller orders will work permanently. Buyer place-order and seller view-orders will both work correctly.</div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-body">
+      <div class="step-title">Copy the SQL below</div>
+      <div class="step-desc">Click "Copy SQL" — the full script is copied to your clipboard.</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-body">
+      <div class="step-title">Open Supabase SQL Editor</div>
+      <div class="step-desc">Click "Open SQL Editor" — it opens your project's SQL editor in a new tab.</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-body">
+      <div class="step-title">Paste &amp; Run</div>
+      <div class="step-desc">In the SQL editor: click the text area → press <strong>Ctrl+A</strong> → <strong>Ctrl+V</strong> to paste → press <strong>Ctrl+Enter</strong> or click the green <strong>Run</strong> button.</div>
+    </div>
+  </div>
+
+  <div class="sql-box" id="sql-display">-- UV Uniforms: Fix RLS Policies & Infinite Recursion Error
+
+DROP POLICY IF EXISTS "Buyers see own orders" ON orders;
+DROP POLICY IF EXISTS "Buyers create orders" ON orders;
+DROP POLICY IF EXISTS "Orders access policy" ON orders;
+DROP POLICY IF EXISTS "Orders select policy" ON orders;
+DROP POLICY IF EXISTS "Orders update policy" ON orders;
+DROP POLICY IF EXISTS "Sellers see order_items for their uniforms" ON order_items;
+DROP POLICY IF EXISTS "Buyers see own order_items" ON order_items;
+DROP POLICY IF EXISTS "Buyers insert order_items" ON order_items;
+DROP POLICY IF EXISTS "Order items access policy" ON order_items;
+DROP POLICY IF EXISTS "Order items insert policy" ON order_items;
+DROP POLICY IF EXISTS "Order items select policy" ON order_items;
+
+-- 1. Create helper functions that bypass RLS to prevent infinite recursion
+CREATE OR REPLACE FUNCTION is_order_buyer(ord_id uuid)
+RETURNS boolean AS $$
+BEGIN
+  RETURN EXISTS (SELECT 1 FROM orders WHERE id = ord_id AND buyer_id = auth.uid());
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+CREATE OR REPLACE FUNCTION is_order_seller(ord_id uuid)
+RETURNS boolean AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM order_items oi
+    JOIN uniforms u ON u.id = oi.uniform_id
+    WHERE oi.order_id = ord_id AND u.seller_id = auth.uid()
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- 2. Enable RLS
+ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE order_items ENABLE ROW LEVEL SECURITY;
+
+-- 3. Solid, non-recursive policies for Orders
+CREATE POLICY "Orders insert" ON orders FOR INSERT WITH CHECK (auth.uid() = buyer_id);
+CREATE POLICY "Orders select" ON orders FOR SELECT USING (auth.uid() = buyer_id OR is_order_seller(id));
+CREATE POLICY "Orders update" ON orders FOR UPDATE USING (auth.uid() = buyer_id OR is_order_seller(id));
+CREATE POLICY "Orders delete" ON orders FOR DELETE USING (auth.uid() = buyer_id);
+
+-- 4. Solid, non-recursive policies for Order Items
+CREATE POLICY "Order items insert" ON order_items FOR INSERT WITH CHECK (is_order_buyer(order_id));
+CREATE POLICY "Order items select" ON order_items FOR SELECT USING (
+  is_order_buyer(order_id)
+  OR EXISTS (SELECT 1 FROM uniforms WHERE id = uniform_id AND seller_id = auth.uid())
+);
+CREATE POLICY "Order items update" ON order_items FOR UPDATE USING (is_order_buyer(order_id));
+CREATE POLICY "Order items delete" ON order_items FOR DELETE USING (is_order_buyer(order_id));
+
+-- Add missing columns
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS phone text;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS address text;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS bio text;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS location text;
+
+-- ==========================================
+-- NEW FEATURE: Seller Profile Views Tracker
+-- ==========================================
+CREATE TABLE IF NOT EXISTS profile_views (
+  id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+  seller_id uuid REFERENCES profiles(id) ON DELETE CASCADE,
+  viewer_id uuid REFERENCES profiles(id) ON DELETE SET NULL,
+  view_date date DEFAULT current_date, -- to prevent multiple logs per day
+  created_at timestamp DEFAULT now(),
+  UNIQUE(seller_id, viewer_id, view_date) -- Limits to 1 recorded view per buyer per day
+);
+
+ALTER TABLE profile_views ENABLE ROW LEVEL SECURITY;
+
+-- Anyone can insert a view (buyers viewing sellers)
+CREATE POLICY "Anyone can log a view" ON profile_views
+  FOR INSERT WITH CHECK (true);
+
+-- Sellers can only see views on their own profile
+CREATE POLICY "Sellers can see their profile views" ON profile_views
+  FOR SELECT USING (seller_id = auth.uid());
+
+-- ==========================================
+-- NEW FEATURE: Buyer Reviews
+-- ==========================================
+CREATE TABLE IF NOT EXISTS reviews (
+  id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+  created_at timestamp DEFAULT now(),
+  order_id uuid REFERENCES orders(id) ON DELETE CASCADE,
+  buyer_id uuid REFERENCES profiles(id) ON DELETE CASCADE,
+  seller_id uuid REFERENCES profiles(id) ON DELETE CASCADE,
+  uniform_id uuid REFERENCES uniforms(id) ON DELETE CASCADE,
+  rating int CHECK (rating >= 1 AND rating <= 5),
+  comment text,
+  UNIQUE(order_id, uniform_id, buyer_id)
+);
+
+ALTER TABLE reviews ENABLE ROW LEVEL SECURITY;
+
+-- Anyone can read reviews
+CREATE POLICY "Anyone can read reviews" ON reviews FOR SELECT USING (true);
+
+-- Buyers can leave reviews for their own orders
+CREATE POLICY "Buyers can insert reviews" ON reviews FOR INSERT WITH CHECK (
+  auth.uid() = buyer_id
+  AND EXISTS (SELECT 1 FROM orders WHERE id = order_id AND buyer_id = auth.uid())
+);
+</div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="copySQL()">📋 Copy SQL</button>
+    <a class="btn btn-outline" href="https://supabase.com/dashboard/project/anzcpaptwzfbdfphgvhk/sql/new" target="_blank" onclick="openEditor()">🔗 Open SQL Editor</a>
+  </div>
+
+  <div class="status success" id="status-ok">✅ SQL copied to clipboard! Now paste it in Supabase SQL Editor and click Run.</div>
+  <div class="status error" id="status-err">❌ Could not copy automatically. Please select all text in the box above and copy manually (Ctrl+C).</div>
+
+  <hr class="divider" />
+  <p style="font-size:0.78rem;color:#555;text-align:center">After running the SQL, go back to the <a href="seller-orders.html" style="color:#00ffb4">Seller Orders page</a> and click Refresh — buyer orders will appear.</p>
+</div>
+
+<script>
+  const SQL = document.getElementById('sql-display').textContent;
+
+  function copySQL() {
+    navigator.clipboard.writeText(SQL).then(() => {
+      document.getElementById('status-ok').style.display = 'block';
+      document.getElementById('status-err').style.display = 'none';
+    }).catch(() => {
+      document.getElementById('status-err').style.display = 'block';
+      document.getElementById('status-ok').style.display = 'none';
+    });
+  }
+
+  function openEditor() {
+    // Auto-copy as well when opening editor
+    navigator.clipboard.writeText(SQL).catch(() => {});
+  }
+</script>
+</body>
+</html>
+

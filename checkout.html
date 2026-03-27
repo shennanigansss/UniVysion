@@ -1,0 +1,490 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniVysion — Checkout</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    .checkout-layout {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 32px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .checkout-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .checkout-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 28px;
+    }
+
+    .checkout-step-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .step-num {
+      width: 28px;
+      height: 28px;
+      background: var(--uv-green);
+      color: var(--bg-void);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 0.82rem;
+      flex-shrink: 0;
+    }
+
+    .order-summary-item {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .order-summary-item:last-child {
+      border-bottom: none;
+    }
+
+    .osi-img {
+      width: 52px;
+      height: 52px;
+      background: var(--bg-elevated);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      flex-shrink: 0;
+    }
+
+    .osi-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .osi-title {
+      font-weight: 600;
+      font-size: 0.88rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .osi-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .osi-price {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: var(--uv-green);
+      flex-shrink: 0;
+    }
+
+    .price-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .price-row.total {
+      border-top: 1px solid var(--border);
+      margin-top: 8px;
+      padding-top: 16px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .price-row.total .amount {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 900;
+      color: var(--uv-green);
+    }
+
+    .payment-opts {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .payment-opt {
+      padding: 14px 16px;
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: var(--transition);
+    }
+
+    .payment-opt.selected {
+      border-color: var(--uv-green);
+      background: rgba(0, 255, 180, 0.05);
+    }
+
+    .payment-opt:hover {
+      border-color: rgba(0, 255, 180, 0.3);
+    }
+
+    .payment-radio {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .payment-opt.selected .payment-radio {
+      border-color: var(--uv-green);
+      background: var(--uv-green);
+    }
+
+    .payment-opt.selected .payment-radio::after {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: var(--bg-void);
+      border-radius: 50%;
+      display: block;
+    }
+
+    .payment-label {
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .payment-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* ── ORDER SUCCESS MODAL ── */
+    .order-success-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .order-success-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .order-success-box {
+      background: var(--bg-card);
+      border: 1px solid rgba(0,255,180,0.25);
+      border-radius: var(--radius-md);
+      padding: 48px 36px;
+      max-width: 440px;
+      width: 90%;
+      text-align: center;
+      transform: scale(0.88);
+      transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    .order-success-overlay.open .order-success-box {
+      transform: scale(1);
+    }
+    .success-icon {
+      font-size: 4.5rem;
+      margin-bottom: 16px;
+      animation: bounceIn 0.6s ease forwards;
+    }
+    @keyframes bounceIn {
+      0%   { transform: scale(0); opacity: 0; }
+      60%  { transform: scale(1.2); opacity: 1; }
+      100% { transform: scale(1); }
+    }
+    .order-num {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 900;
+      color: var(--uv-green);
+      background: rgba(0,255,180,0.08);
+      border: 1px solid rgba(0,255,180,0.2);
+      border-radius: var(--radius-sm);
+      padding: 8px 20px;
+      display: inline-block;
+      margin: 12px 0 20px;
+      letter-spacing: 0.08em;
+    }
+  </style>
+</head>
+
+<body>
+  <header id="navbar" class="navbar"></header>
+
+  <main class="section page-container">
+    <div style="margin-bottom:28px;">
+      <h1 style="margin-bottom:6px">Checkout</h1>
+      <p>Complete your order securely</p>
+    </div>
+
+    <div class="checkout-layout" id="checkout-layout">
+      <!-- LEFT: Forms -->
+      <div style="display:flex;flex-direction:column;gap:24px;">
+        <!-- Shipping -->
+        <div class="checkout-card">
+          <div class="checkout-step-title">
+            <div class="step-num">1</div> Shipping Information
+          </div>
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+              <div class="form-group"><label class="form-label">First Name</label><input class="form-input" id="fname"
+                  placeholder="Juan" /></div>
+              <div class="form-group"><label class="form-label">Last Name</label><input class="form-input" id="lname"
+                  placeholder="dela Cruz" /></div>
+            </div>
+            <div class="form-group"><label class="form-label">Email</label><input class="form-input" id="email"
+                type="email" placeholder="juan@email.com" /></div>
+            <div class="form-group"><label class="form-label">Phone</label><input class="form-input" id="phone"
+                placeholder="09XX XXX XXXX" /></div>
+            <div class="form-group"><label class="form-label">Address</label><input class="form-input" id="address"
+                placeholder="House #, Street Name" /></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;">
+              <div class="form-group"><label class="form-label">City</label><input class="form-input" id="city"
+                  placeholder="Cebu City" /></div>
+              <div class="form-group"><label class="form-label">Province</label><input class="form-input" id="province"
+                  placeholder="Cebu" /></div>
+              <div class="form-group"><label class="form-label">ZIP</label><input class="form-input" id="zip"
+                  placeholder="6000" /></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Payment -->
+        <div class="checkout-card">
+          <div class="checkout-step-title">
+            <div class="step-num">2</div> Payment Method
+          </div>
+          <div class="payment-opts">
+            <div class="payment-opt selected" onclick="selectPayment(this,'cod')">
+              <div class="payment-radio"></div>
+              <div>
+                <div class="payment-label">💵 Cash on Delivery</div>
+                <div class="payment-sub">Pay when your order arrives</div>
+              </div>
+            </div>
+            <div class="payment-opt" onclick="selectPayment(this,'gcash')">
+              <div class="payment-radio"></div>
+              <div>
+                <div class="payment-label">📱 GCash</div>
+                <div class="payment-sub">Pay via GCash QR or number</div>
+              </div>
+            </div>
+            <div class="payment-opt" onclick="selectPayment(this,'bank')">
+              <div class="payment-radio"></div>
+              <div>
+                <div class="payment-label">🏦 Bank Transfer</div>
+                <div class="payment-sub">BDO, BPI, Metrobank</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Order Summary -->
+      <div>
+        <div class="checkout-card" style="position:sticky;top:84px;">
+          <div class="checkout-step-title" style="margin-bottom:16px">Order Summary</div>
+          <div id="order-items-list"></div>
+          <div class="divider" style="margin:16px 0"></div>
+          <div class="price-row"><span>Subtotal</span><span id="subtotal">—</span></div>
+          <div class="price-row"><span>Shipping</span><span style="color:var(--uv-green)">Free</span></div>
+          <div class="price-row total"><span>Total</span><span class="amount" id="total-display">—</span></div>
+          <div style="margin-top:20px;">
+            <button class="btn btn-primary btn-full btn-lg" onclick="placeOrder()" id="place-order-btn">
+              Place Order
+            </button>
+            <a href="shop.html"
+              style="display:block;text-align:center;margin-top:12px;font-size:0.82rem;color:var(--text-muted)">←
+              Continue Shopping</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Order Placed Success Modal -->
+  <div class="order-success-overlay" id="success-modal">
+    <div class="order-success-box">
+      <div class="success-icon">🎉</div>
+      <h2 style="margin-bottom:6px">Order Placed!</h2>
+      <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:12px">Your purchase was successful.</p>
+      <div class="order-num" id="success-order-id"></div>
+      <p style="color:var(--text-muted);font-size:0.84rem;margin-bottom:28px">Thank you! You'll receive a confirmation soon. Track your order in My Orders.</p>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+        <a href="orders.html" class="btn btn-primary">View My Orders</a>
+        <a href="shop.html" class="btn btn-ghost">Continue Shopping</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+  <script src="supabase.js"></script>
+  <script src="utils.js"></script>
+  <script>
+    let currentUser = null;
+    let selectedPayment = 'cod';
+
+    const catEmojis = { 'Girls UV Uniform': '👧', 'Boys Uniform': '👦', 'PE Uniform': '🏃', 'Crim Uniform': '👮' };
+
+    async function init() {
+      currentUser = await getCurrentUser();
+      if (!currentUser) { window.location.href = 'index.html'; return; }
+      const role = await getUserRole(currentUser.id);
+      if (role !== 'buyer') { window.location.href = 'index.html'; return; }
+
+      renderNavbar('', currentUser);
+      await Cart.load(currentUser.id);
+
+      if (!Cart.getCount()) { showToast('Your cart is empty', 'info'); window.location.href = 'shop.html'; return; }
+
+      // Prefill email
+      document.getElementById('email').value = currentUser.email || '';
+
+      renderOrderSummary();
+    }
+
+    function renderOrderSummary() {
+      const items = Cart.getItems();
+      const list = document.getElementById('order-items-list');
+      list.innerHTML = items.map(item => {
+        const u = item.uniform;
+        return `
+          <div class="order-summary-item">
+            <div class="osi-img">${catEmojis[u?.category] || '👕'}</div>
+            <div class="osi-info">
+              <div class="osi-title">${u?.title || 'Uniform'}</div>
+              <div class="osi-meta">Qty: ${item.quantity || 1} ${u?.size ? `· Size: ${u.size}` : ''}</div>
+            </div>
+            <div class="osi-price">${fmt.price((u?.price || 0) * (item.quantity || 1))}</div>
+          </div>
+        `;
+      }).join('');
+      const total = Cart.getTotal();
+      document.getElementById('subtotal').textContent = fmt.price(total);
+      document.getElementById('total-display').textContent = fmt.price(total);
+    }
+
+    function selectPayment(el, method) {
+      selectedPayment = method;
+      document.querySelectorAll('.payment-opt').forEach(o => o.classList.remove('selected'));
+      el.classList.add('selected');
+    }
+
+    async function placeOrder() {
+      const fields = ['fname', 'lname', 'email', 'phone', 'address', 'city', 'province', 'zip'];
+      const vals = {};
+      for (const f of fields) {
+        vals[f] = document.getElementById(f).value.trim();
+        if (!vals[f]) { showToast('Please fill in all shipping fields', 'error'); document.getElementById(f).focus(); return; }
+      }
+
+      const btn = document.getElementById('place-order-btn');
+      btn.textContent = 'Placing order...'; btn.disabled = true;
+
+      const items = Cart.getItems();
+      const total = Cart.getTotal();
+      const shippingAddress = {
+        name: `${vals.fname} ${vals.lname}`,
+        phone: vals.phone,
+        email: vals.email,
+        address: vals.address,
+        city: vals.city,
+        province: vals.province,
+        zip: vals.zip,
+        payment_method: selectedPayment
+      };
+
+      try {
+        // Step 1: Create the order
+        const { data: order, error: orderErr } = await sb.from('orders').insert({
+          buyer_id: currentUser.id,
+          total,
+          status: 'pending',
+          shipping_address: shippingAddress
+        }).select().single();
+
+        if (orderErr) {
+          console.error('Order insert error:', orderErr);
+          showToast(`Order failed: ${orderErr.message}`, 'error');
+          btn.textContent = 'Place Order'; btn.disabled = false;
+          return;
+        }
+
+        // Step 2: Save order items (required for seller to see the order)
+        const orderItems = items.map(item => ({
+          order_id: order.id,
+          uniform_id: item.uniform_id,
+          quantity: item.quantity || 1,
+          price_at_purchase: item.uniform?.price || 0
+        }));
+
+        const { error: itemsErr } = await sb.from('order_items').insert(orderItems);
+        if (itemsErr) {
+          console.error('Order items insert error:', itemsErr);
+          // Order exists but items failed — still show success but warn
+          showToast(`Order saved but items failed: ${itemsErr.message}. Contact support.`, 'error');
+          await Cart.clear(currentUser.id);
+          showOrderSuccess(`Order #${order.id.slice(0, 8).toUpperCase()}`);
+          btn.textContent = 'Place Order'; btn.disabled = false;
+          return;
+        }
+
+        // Full success
+        await Cart.clear(currentUser.id);
+        showOrderSuccess(`Order #${order.id.slice(0, 8).toUpperCase()}`);
+
+      } catch (err) {
+        console.error('Checkout error:', err);
+        showToast('Checkout failed. Please try again.', 'error');
+        btn.textContent = 'Place Order'; btn.disabled = false;
+      }
+    }
+
+    function showOrderSuccess(orderNum) {
+      document.getElementById('success-order-id').textContent = orderNum;
+      const modal = document.getElementById('success-modal');
+      modal.classList.add('open');
+    }
+
+    init();
+  </script>
+</body>
+
+</html>

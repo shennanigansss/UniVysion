@@ -1,0 +1,472 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniVysion — Shop</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    .hero {
+      min-height: 360px;
+    }
+
+    .stats-bar {
+      display: flex;
+      gap: 32px;
+      margin-top: 32px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .stat {
+      text-align: center;
+    }
+
+    .stat-num {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 2rem;
+      font-weight: 900;
+      color: var(--uv-green);
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .categories {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 24px;
+      scrollbar-width: none;
+    }
+
+    .categories::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cat-pill {
+      padding: 8px 18px;
+      border-radius: 100px;
+      white-space: nowrap;
+      cursor: pointer;
+      border: 1.5px solid var(--border);
+      background: var(--bg-card);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition: var(--transition);
+      flex-shrink: 0;
+    }
+
+    .cat-pill.active,
+    .cat-pill:hover {
+      border-color: var(--uv-green);
+      color: var(--uv-green);
+      background: rgba(0, 255, 180, 0.06);
+    }
+
+    /* Product detail modal */
+    .detail-modal {
+      max-width: 720px;
+    }
+
+    .detail-img {
+      width: 100%;
+      height: 280px;
+      object-fit: cover;
+      background: var(--bg-elevated);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 5rem;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .detail-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .detail-meta-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+    }
+
+    .detail-meta-value {
+      font-weight: 600;
+    }
+
+    .seller-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background: var(--bg-elevated);
+      border-radius: 100px;
+      border: 1px solid var(--border);
+      font-size: 0.84rem;
+    }
+
+    .seller-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--uv-purple);
+      display: grid;
+      place-items: center;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Navbar -->
+  <header id="navbar" class="navbar"></header>
+
+  <!-- Cart Sidebar -->
+  <div class="cart-overlay" id="cart-overlay" onclick="handleCartOverlayClick(event)">
+    <div class="cart-sidebar" id="cart-sidebar">
+      <div class="cart-header">
+        <h3>🛒 Your Cart</h3>
+        <button class="modal-close" onclick="toggleCart()">✕</button>
+      </div>
+      <div class="cart-items" id="cart-items-list">
+        <div class="empty-state">
+          <div class="empty-state-icon">🛒</div>
+          <h3>Cart is empty</h3>
+          <p>Add some uniforms to get started!</p>
+        </div>
+      </div>
+      <div class="cart-footer">
+        <div class="cart-total">
+          <span>Total</span>
+          <span class="cart-total-amount" id="cart-total-display">₱0.00</span>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="goToCheckout()">Proceed to Checkout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Detail Modal -->
+  <div class="modal-overlay" id="product-modal">
+    <div class="modal detail-modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-title">Product Details</h3>
+        <button class="modal-close" onclick="closeModal('product-modal')">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+
+
+  <!-- SHOP SECTION -->
+  <main class="section page-container">
+    <!-- Categories -->
+    <div class="categories" id="categories"></div>
+
+    <!-- Filter Bar -->
+    <div class="filter-bar">
+      <input type="text" class="form-input search-input" id="search-input" placeholder="🔍 Search..."
+        oninput="applyFilters()" />
+      <select class="form-select" id="filter-size" onchange="applyFilters()">
+        <option value="">All Sizes</option>
+        <option>XS</option>
+        <option>S</option>
+        <option>M</option>
+        <option>L</option>
+        <option>XL</option>
+        <option>XXL</option>
+        <option>XXXL</option>
+      </select>
+      <select class="form-select" id="filter-condition" onchange="applyFilters()">
+        <option value="">Any Condition</option>
+        <option value="new">New</option>
+        <option value="like_new">Like New</option>
+        <option value="good">Good</option>
+        <option value="fair">Fair</option>
+      </select>
+      <select class="form-select" id="filter-sort" onchange="applyFilters()">
+        <option value="newest">Newest First</option>
+        <option value="price_asc">Price: Low to High</option>
+        <option value="price_desc">Price: High to Low</option>
+      </select>
+    </div>
+
+    <!-- Results Count -->
+    <div style="margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;">
+      <p style="font-size:0.88rem;" id="results-count">Loading uniforms...</p>
+    </div>
+
+    <!-- Product Grid -->
+    <div class="product-grid" id="product-grid">
+      <!-- Skeletons -->
+      <div class="card">
+        <div class="skeleton" style="height:200px"></div>
+        <div class="card-body">
+          <div class="skeleton" style="height:14px;width:60%;margin-bottom:10px"></div>
+          <div class="skeleton" style="height:20px;margin-bottom:8px"></div>
+          <div class="skeleton" style="height:36px;margin-top:16px"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="skeleton" style="height:200px"></div>
+        <div class="card-body">
+          <div class="skeleton" style="height:14px;width:60%;margin-bottom:10px"></div>
+          <div class="skeleton" style="height:20px;margin-bottom:8px"></div>
+          <div class="skeleton" style="height:36px;margin-top:16px"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="skeleton" style="height:200px"></div>
+        <div class="card-body">
+          <div class="skeleton" style="height:14px;width:60%;margin-bottom:10px"></div>
+          <div class="skeleton" style="height:20px;margin-bottom:8px"></div>
+          <div class="skeleton" style="height:36px;margin-top:16px"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="skeleton" style="height:200px"></div>
+        <div class="card-body">
+          <div class="skeleton" style="height:14px;width:60%;margin-bottom:10px"></div>
+          <div class="skeleton" style="height:20px;margin-bottom:8px"></div>
+          <div class="skeleton" style="height:36px;margin-top:16px"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="supabase.js"></script>
+  <script src="utils.js"></script>
+  <script>
+    const CATEGORIES = ['All', 'Girls UV Uniform', 'Boys Uniform', 'PE Uniform', 'Crim Uniform'];
+    let allUniforms = [];
+    let activeCategory = 'All';
+    let currentUser = null;
+
+
+
+    const conditionColors = { new: 'badge-green', like_new: 'badge-blue', good: 'badge-purple', fair: 'badge-muted' };
+    const catEmojis = { 'All': '✨', 'Girls UV Uniform': '👧', 'Boys Uniform': '👦', 'PE Uniform': '🏃', 'Crim Uniform': '👮' };
+
+    async function init() {
+      currentUser = await getCurrentUser();
+      if (currentUser) {
+        const role = await getUserRole(currentUser.id);
+        if (role && role !== 'buyer') { window.location.href = 'index.html'; return; }
+      }
+      renderNavbar('shop', currentUser);
+      renderCategories();
+      await loadUniforms();
+      await Cart.load(currentUser?.id);
+      Cart._updateCount();
+    }
+
+    function renderCategories() {
+      const el = document.getElementById('categories');
+      el.innerHTML = CATEGORIES.map(c => `
+        <div class="cat-pill ${c === activeCategory ? 'active' : ''}" onclick="setCategory('${c}')">
+          ${catEmojis[c] || ''} ${c}
+        </div>
+      `).join('');
+    }
+
+    function setCategory(cat) {
+      activeCategory = cat;
+      renderCategories();
+      applyFilters();
+    }
+
+    async function loadUniforms() {
+      const { data, error } = await sb.from('uniforms')
+        .select('*, profiles(full_name)')
+        .eq('is_active', true)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        showToast('Failed to load uniforms.', 'error');
+        allUniforms = [];
+      } else {
+        allUniforms = data || [];
+      }
+      applyFilters();
+    }
+
+    function syncSearch(val) { document.getElementById('search-input').value = val; applyFilters(); }
+
+    function applyFilters() {
+      const q = document.getElementById('search-input').value.toLowerCase();
+      const size = document.getElementById('filter-size').value;
+      const cond = document.getElementById('filter-condition').value;
+      const sort = document.getElementById('filter-sort').value;
+
+      let filtered = allUniforms.filter(u => {
+        const matchCat = activeCategory === 'All' || u.category === activeCategory;
+        const matchQ = !q || u.title.toLowerCase().includes(q) || u.description?.toLowerCase().includes(q) || u.category?.toLowerCase().includes(q);
+        const matchSize = !size || u.size === size;
+        const matchCond = !cond || u.condition === cond;
+        return matchCat && matchQ && matchSize && matchCond;
+      });
+
+      if (sort === 'price_asc') filtered.sort((a, b) => a.price - b.price);
+      else if (sort === 'price_desc') filtered.sort((a, b) => b.price - a.price);
+      else filtered.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+
+      document.getElementById('results-count').textContent = `${filtered.length} uniform${filtered.length !== 1 ? 's' : ''} found`;
+      renderGrid(filtered);
+    }
+
+    function renderGrid(uniforms) {
+      const grid = document.getElementById('product-grid');
+      if (!uniforms.length) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">👕</div><h3>No uniforms found</h3><p>Try adjusting your filters or search query</p></div>`;
+        return;
+      }
+      grid.innerHTML = uniforms.map(u => `
+        <div class="product-card" onclick="openProductDetail('${u.id}')">
+          ${u.image_url
+          ? `<img class="product-img" src="${u.image_url}" alt="${u.title}" loading="lazy" />`
+          : `<div class="product-img-placeholder">${catEmojis[u.category] || '👕'}</div>`}
+          <div class="product-info">
+            <div class="product-category">${u.category || 'Uniform'}</div>
+            <div class="product-title">${u.title}</div>
+            <div class="product-meta">
+              ${u.size ? `<span class="badge badge-blue">${u.size}</span>` : ''}
+              ${u.condition ? `<span class="badge ${conditionColors[u.condition] || 'badge-muted'}">${fmt.condition(u.condition)}</span>` : ''}
+            </div>
+            <div class="product-footer">
+              <div class="product-price">${fmt.price(u.price)}</div>
+              <button class="btn btn-primary btn-sm product-add"
+                onclick="event.stopPropagation();addToCartItem('${u.id}')">
+                + Cart
+              </button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openProductDetail(id) {
+      const u = allUniforms.find(x => x.id === id);
+      if (!u) return;
+      document.getElementById('modal-title').textContent = u.title;
+      document.getElementById('modal-body').innerHTML = `
+        <div class="${u.image_url ? '' : 'detail-img'}" style="${u.image_url ? '' : 'background:var(--bg-elevated);border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;font-size:5rem;height:240px'}">
+          ${u.image_url ? `<img src="${u.image_url}" style="width:100%;height:240px;object-fit:cover;border-radius:var(--radius-md)" />` : catEmojis[u.category] || '👕'}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
+          <div>
+            <div class="product-category" style="margin-bottom:6px">${u.category || 'Uniform'}</div>
+            <div style="font-family:'Barlow Condensed',sans-serif;font-size:2rem;font-weight:900;color:var(--uv-green)">${fmt.price(u.price)}</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${u.size ? `<span class="badge badge-blue">Size: ${u.size}</span>` : ''}
+            ${u.condition ? `<span class="badge ${conditionColors[u.condition] || 'badge-muted'}">${fmt.condition(u.condition)}</span>` : ''}
+            ${u.stock <= 3 && u.stock > 0 ? `<span class="badge badge-red">Only ${u.stock} left!</span>` : ''}
+          </div>
+        </div>
+        <p style="color:var(--text-muted)">${u.description || 'No description provided.'}</p>
+        <div class="divider"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <a class="seller-chip" href="store.html?id=${u.seller_id}" style="text-decoration:none">
+            <div class="seller-avatar">${(u.profiles?.full_name || 'S')[0]}</div>
+            <span>${u.profiles?.full_name || 'Unknown Seller'}</span>
+          </a>
+          <div style="display:flex;gap:10px">
+            <button class="btn btn-outline" onclick="closeModal('product-modal')">Close</button>
+            <button class="btn btn-primary" onclick="addToCartItem('${u.id}');closeModal('product-modal')">Add to Cart</button>
+          </div>
+        </div>
+      `;
+      openModal('product-modal');
+    }
+
+    async function addToCartItem(id) {
+      const uniform = allUniforms.find(u => u.id === id);
+      if (!uniform) return;
+      await Cart.add(currentUser?.id, uniform);
+      renderCartSidebar();
+    }
+
+    function renderCartSidebar() {
+      const items = Cart.getItems();
+      const list = document.getElementById('cart-items-list');
+      const total = document.getElementById('cart-total-display');
+      total.textContent = fmt.price(Cart.getTotal());
+
+      if (!items.length) {
+        list.innerHTML = `<div class="empty-state"><div class="empty-state-icon">🛒</div><h3>Cart is empty</h3><p>Add some uniforms to get started!</p></div>`;
+        return;
+      }
+      list.innerHTML = items.map(item => {
+        const u = item.uniform;
+        return `
+          <div class="cart-item">
+            <div class="cart-item-img">${catEmojis[u?.category] || '👕'}</div>
+            <div class="cart-item-info">
+              <div class="cart-item-title">${u?.title || 'Uniform'}</div>
+              <div class="cart-item-price">${fmt.price(u?.price || 0)}</div>
+              <div class="cart-item-qty">
+                <button class="qty-btn" onclick="changeQty('${item.uniform_id}', ${(item.quantity || 1) - 1})">−</button>
+                <span style="font-weight:700;min-width:20px;text-align:center">${item.quantity || 1}</span>
+                <button class="qty-btn" onclick="changeQty('${item.uniform_id}', ${(item.quantity || 1) + 1})">+</button>
+                <button class="qty-btn" style="margin-left:auto;color:var(--uv-hot)" onclick="removeCartItem('${item.uniform_id}')">🗑</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function changeQty(uniformId, qty) {
+      await Cart.updateQty(currentUser?.id, uniformId, qty);
+      renderCartSidebar();
+      Cart._updateCount();
+    }
+
+    async function removeCartItem(uniformId) {
+      await Cart.remove(currentUser?.id, uniformId);
+      renderCartSidebar();
+    }
+
+    function toggleCart() {
+      const overlay = document.getElementById('cart-overlay');
+      overlay.classList.toggle('open');
+      if (overlay.classList.contains('open')) renderCartSidebar();
+    }
+
+    function handleCartOverlayClick(e) {
+      if (e.target === document.getElementById('cart-overlay')) toggleCart();
+    }
+
+    function goToCheckout() {
+      if (!Cart.getCount()) { showToast('Your cart is empty!', 'error'); return; }
+      if (!currentUser) { showToast('Please sign in to checkout', 'info'); window.location.href = 'index.html'; return; }
+      window.location.href = 'checkout.html';
+    }
+
+    init();
+  </script>
+</body>
+
+</html>

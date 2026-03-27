@@ -1,0 +1,581 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniVysion — Seller Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    /* ── SELLER LAYOUT ── */
+    .seller-layout {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      min-height: 100vh;
+    }
+
+    @media (max-width: 900px) {
+      .seller-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ── SIDEBAR ── */
+    .seller-sidebar {
+      background: var(--bg-dark);
+      border-right: 1px solid var(--border);
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px 24px;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 1.3rem;
+      font-weight: 900;
+    }
+
+    .sidebar-brand .logo-icon {
+      width: 30px;
+      height: 30px;
+      background: var(--uv-green);
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-size: 0.9rem;
+      color: var(--bg-void);
+      flex-shrink: 0;
+    }
+
+    .sidebar-brand span {
+      color: var(--uv-green);
+    }
+
+    .sidebar-section-label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-dim);
+      padding: 8px 12px 4px;
+      margin-top: 12px;
+    }
+
+    .sidebar-link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .sidebar-link:hover {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-primary);
+    }
+
+    .sidebar-link.active {
+      background: rgba(0, 255, 180, 0.08);
+      color: var(--uv-green);
+      font-weight: 600;
+    }
+
+    .sidebar-link .icon {
+      width: 20px;
+      text-align: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .seller-badge {
+      background: rgba(0, 255, 180, 0.1);
+      border: 1px solid rgba(0, 255, 180, 0.2);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+
+    .seller-badge-name {
+      font-weight: 700;
+      font-size: 0.9rem;
+      margin-bottom: 2px;
+    }
+
+    .seller-badge-role {
+      font-size: 0.72rem;
+      color: var(--uv-green);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    /* ── MAIN ── */
+    .seller-main {
+      background: var(--bg-void);
+      padding: 32px clamp(16px, 3vw, 40px);
+      overflow-y: auto;
+    }
+
+    .page-header {
+      margin-bottom: 32px;
+    }
+
+    .page-header h2 {
+      margin-bottom: 6px;
+    }
+
+    /* ── STAT CARDS ── */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 22px;
+      transition: var(--transition);
+    }
+
+    .stat-card:hover {
+      border-color: rgba(0, 255, 180, 0.2);
+    }
+
+    .stat-card-icon {
+      font-size: 1.5rem;
+      margin-bottom: 12px;
+    }
+
+    .stat-card-value {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 2.2rem;
+      font-weight: 900;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .stat-card-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .stat-card-trend {
+      font-size: 0.75rem;
+      margin-top: 8px;
+    }
+
+    .trend-up {
+      color: var(--uv-green);
+    }
+
+    .trend-down {
+      color: var(--uv-hot);
+    }
+
+    /* ── CHART PLACEHOLDER ── */
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      margin-bottom: 32px;
+    }
+
+    .chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .mini-bar-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      height: 100px;
+    }
+
+    .bar {
+      flex: 1;
+      border-radius: 4px 4px 0 0;
+      background: rgba(0, 255, 180, 0.15);
+      border: 1px solid rgba(0, 255, 180, 0.2);
+      transition: var(--transition);
+      cursor: default;
+      position: relative;
+    }
+
+    .bar:hover {
+      background: rgba(0, 255, 180, 0.3);
+    }
+
+    .bar-label {
+      position: absolute;
+      bottom: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.6rem;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .chart-footer {
+      display: flex;
+      gap: 4px;
+      height: 20px;
+      margin-top: 4px;
+    }
+
+    /* ── RECENT ORDERS TABLE ── */
+    .table-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .table-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th {
+      padding: 12px 16px;
+      text-align: left;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 14px 16px;
+      font-size: 0.88rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .td-product {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .td-product-icon {
+      width: 36px;
+      height: 36px;
+      background: var(--bg-elevated);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 900px) {
+      .seller-sidebar {
+        display: none;
+      }
+
+      .seller-layout {
+        display: block;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Mobile Navbar -->
+  <header id="navbar" class="navbar" style="display:none"></header>
+
+  <div class="seller-layout">
+    <!-- SIDEBAR -->
+    <aside class="seller-sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="logo-icon">⚡</div>
+        Uni<span>Vysion</span>
+      </div>
+
+      <div class="sidebar-section-label">Overview</div>
+      <a class="sidebar-link active" href="dashboard.html"><span class="icon">📊</span> Dashboard</a>
+      <a class="sidebar-link" href="listings.html"><span class="icon">👕</span> My Listings</a>
+      <a class="sidebar-link" href="orders.html"><span class="icon">📦</span> Orders</a>
+
+      <div class="sidebar-section-label">Store</div>
+      <a class="sidebar-link" href="listings.html#new"><span class="icon">➕</span> Add Listing</a>
+      <a class="sidebar-link" href="analytics.html"><span class="icon">📈</span> Analytics</a>
+
+      <div class="sidebar-section-label">Account</div>
+      <a class="sidebar-link" href="../../index.html"><span class="icon">🛒</span> View Shop</a>
+
+      <div class="sidebar-footer">
+        <div class="seller-badge">
+          <div class="seller-badge-name" id="seller-name">Loading...</div>
+          <div class="seller-badge-role">⚡ Seller Account</div>
+        </div>
+        <a class="sidebar-link" onclick="signOut()" style="cursor:pointer"><span class="icon">🚪</span> Sign Out</a>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="seller-main">
+      <div class="page-header">
+        <h2>Dashboard</h2>
+        <p>Welcome back! Here's what's happening with your store.</p>
+      </div>
+
+      <!-- Stat Cards -->
+      <div class="stat-grid" id="stat-grid">
+        <div class="stat-card skeleton" style="height:120px"></div>
+        <div class="stat-card skeleton" style="height:120px"></div>
+        <div class="stat-card skeleton" style="height:120px"></div>
+        <div class="stat-card skeleton" style="height:120px"></div>
+      </div>
+
+      <!-- Sales Chart -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <h3 style="margin-bottom:4px">Sales This Week</h3>
+            <p style="font-size:0.82rem">Revenue trend over the past 7 days</p>
+          </div>
+          <span class="badge badge-green trend-up">↑ 12% vs last week</span>
+        </div>
+        <div class="mini-bar-chart" id="sales-chart"></div>
+        <div class="chart-footer" id="chart-labels"></div>
+      </div>
+
+      <!-- Two-col: Recent Orders + Top Products -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:32px;" class="two-col-dash">
+        <!-- Recent Orders -->
+        <div class="table-card">
+          <div class="table-header">
+            <h3>Recent Orders</h3>
+            <a href="orders.html" class="btn btn-ghost btn-sm">View All</a>
+          </div>
+          <div id="recent-orders-list" style="overflow-x:auto">
+            <div class="spinner"></div>
+          </div>
+        </div>
+
+        <!-- Top Listings -->
+        <div class="table-card">
+          <div class="table-header">
+            <h3>Top Listings</h3>
+            <a href="listings.html" class="btn btn-ghost btn-sm">Manage</a>
+          </div>
+          <div id="top-listings-list">
+            <div class="spinner"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div
+        style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:24px;">
+        <h3 style="margin-bottom:16px">Quick Actions</h3>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <a href="listings.html#new" class="btn btn-primary">➕ Add New Listing</a>
+          <a href="orders.html" class="btn btn-ghost">📦 View Orders</a>
+          <a href="listings.html" class="btn btn-ghost">👕 Manage Listings</a>
+          <a href="analytics.html" class="btn btn-ghost">📈 Analytics</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+  <script src="../../js/supabase.js"></script>
+  <script src="../../js/utils.js"></script>
+  <script>
+    const catEmojis = { 'Sport': '⚽', 'School': '🎒', 'Work': '💼', 'Event': '🎉', 'Cosplay': '🦸', 'Team': '👥', 'Custom': '🎨' };
+    const STATUS_BADGES = { pending: 'badge-muted', confirmed: 'badge-blue', shipped: 'badge-purple', delivered: 'badge-green', cancelled: 'badge-red' };
+
+    const MOCK_STATS = { revenue: 28450, orders: 34, listings: 12, views: 1240 };
+    const MOCK_SALES = [3200, 4100, 2800, 5600, 3900, 4800, 4050];
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const MOCK_ORDERS = [
+      { id: 'ord-001', created_at: new Date(Date.now() - 86400000).toISOString(), total: 1700, status: 'confirmed', buyer: 'Juan dela Cruz', items: 2 },
+      { id: 'ord-002', created_at: new Date(Date.now() - 2 * 86400000).toISOString(), total: 420, status: 'delivered', buyer: 'Maria Santos', items: 1 },
+      { id: 'ord-003', created_at: new Date(Date.now() - 3 * 86400000).toISOString(), total: 2200, status: 'pending', buyer: 'Carlo Reyes', items: 1 },
+      { id: 'ord-004', created_at: new Date(Date.now() - 4 * 86400000).toISOString(), total: 990, status: 'shipped', buyer: 'Ana Lim', items: 2 },
+    ];
+    const MOCK_LISTINGS = [
+      { id: '1', title: 'Varsity UV Sport Jersey', category: 'Sport', price: 850, stock: 10, views: 240 },
+      { id: '3', title: 'Corporate Event Polo', category: 'Work', price: 1200, stock: 50, views: 189 },
+      { id: '5', title: 'Basketball UV Training Set', category: 'Sport', price: 990, stock: 8, views: 145 },
+      { id: '10', title: 'Custom UV Hoodie', category: 'Custom', price: 1500, stock: 100, views: 98 },
+    ];
+
+    async function init() {
+      const auth = await requireRole('seller');
+      if (!auth) return;
+      const { user } = auth;
+
+      // Get seller name
+      const { data: profile } = await sb.from('profiles').select('full_name').eq('id', user.id).single();
+      document.getElementById('seller-name').textContent = profile?.full_name || user.email;
+
+      renderStats();
+      renderChart();
+      await loadDashboardData(user.id);
+    }
+
+    function renderStats() {
+      document.getElementById('stat-grid').innerHTML = `
+        <div class="stat-card">
+          <div class="stat-card-icon">💰</div>
+          <div class="stat-card-value" style="color:var(--uv-green)">${fmt.price(MOCK_STATS.revenue)}</div>
+          <div class="stat-card-label">Total Revenue</div>
+          <div class="stat-card-trend trend-up">↑ 18% this month</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-icon">📦</div>
+          <div class="stat-card-value" style="color:var(--uv-blue)">${MOCK_STATS.orders}</div>
+          <div class="stat-card-label">Total Orders</div>
+          <div class="stat-card-trend trend-up">↑ 8 new this week</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-icon">👕</div>
+          <div class="stat-card-value" style="color:var(--uv-purple)">${MOCK_STATS.listings}</div>
+          <div class="stat-card-label">Active Listings</div>
+          <div class="stat-card-trend" style="color:var(--text-dim)">3 drafts pending</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-icon">👁️</div>
+          <div class="stat-card-value">${MOCK_STATS.views.toLocaleString()}</div>
+          <div class="stat-card-label">Profile Views</div>
+          <div class="stat-card-trend trend-up">↑ 12% vs last week</div>
+        </div>
+      `;
+    }
+
+    function renderChart() {
+      const max = Math.max(...MOCK_SALES);
+      document.getElementById('sales-chart').innerHTML = MOCK_SALES.map((v, i) => `
+        <div class="bar" style="height:${Math.round((v / max) * 100)}%" title="${DAYS[i]}: ${fmt.price(v)}">
+          <span class="bar-label">${DAYS[i]}</span>
+        </div>
+      `).join('');
+    }
+
+    async function loadDashboardData(sellerId) {
+      let orders = MOCK_ORDERS;
+      let listings = MOCK_LISTINGS;
+
+      try {
+        const { data: ordData } = await sb.from('orders')
+          .select('id, created_at, total, status, order_items(count), profiles(full_name)')
+          .order('created_at', { ascending: false }).limit(5);
+        if (ordData?.length) orders = ordData.map(o => ({ ...o, buyer: o.profiles?.full_name || 'Customer', items: o.order_items?.[0]?.count || 1 }));
+      } catch { }
+
+      try {
+        const { data: lstData } = await sb.from('uniforms')
+          .select('id, title, category, price, stock').eq('seller_id', sellerId).eq('is_active', true).limit(4);
+        if (lstData?.length) listings = lstData.map(l => ({ ...l, views: Math.floor(Math.random() * 300 + 50) }));
+      } catch { }
+
+      renderRecentOrders(orders);
+      renderTopListings(listings);
+    }
+
+    function renderRecentOrders(orders) {
+      document.getElementById('recent-orders-list').innerHTML = `
+        <table>
+          <thead><tr><th>Order</th><th>Buyer</th><th>Total</th><th>Status</th></tr></thead>
+          <tbody>
+            ${orders.slice(0, 5).map(o => `
+              <tr>
+                <td style="font-weight:600;font-size:0.82rem">#${o.id.slice(0, 8).toUpperCase()}<br><span style="color:var(--text-dim);font-size:0.72rem">${fmt.date(o.created_at)}</span></td>
+                <td>${o.buyer || 'Customer'}</td>
+                <td style="font-family:'Barlow Condensed',sans-serif;font-weight:700;color:var(--uv-green)">${fmt.price(o.total)}</td>
+                <td><span class="badge ${STATUS_BADGES[o.status] || 'badge-muted'}">${fmt.status(o.status)}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderTopListings(listings) {
+      document.getElementById('top-listings-list').innerHTML = `
+        <table>
+          <thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Views</th></tr></thead>
+          <tbody>
+            ${listings.map(l => `
+              <tr>
+                <td>
+                  <div class="td-product">
+                    <div class="td-product-icon">${catEmojis[l.category] || '👕'}</div>
+                    <span style="font-weight:600;font-size:0.84rem;line-height:1.3">${l.title}</span>
+                  </div>
+                </td>
+                <td style="font-family:'Barlow Condensed',sans-serif;font-weight:700;color:var(--uv-green)">${fmt.price(l.price)}</td>
+                <td>${l.stock <= 5 ? `<span style="color:var(--uv-hot)">${l.stock}</span>` : l.stock}</td>
+                <td style="color:var(--text-muted)">${l.views}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    // Responsive sidebar toggle for mobile
+    window.addEventListener('resize', () => {
+      document.getElementById('navbar').style.display = window.innerWidth <= 900 ? 'flex' : 'none';
+    });
+
+    init();
+  </script>
+</body>
+
+</html>

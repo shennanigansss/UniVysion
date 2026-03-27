@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniVysion — My Orders</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    .order-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      margin-bottom: 20px;
+      transition: var(--transition);
+    }
+
+    .order-card:hover {
+      border-color: rgba(0, 255, 180, 0.2);
+    }
+
+    .order-card-header {
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .order-id {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+
+    .order-meta {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .order-meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .order-meta-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+    }
+
+    .order-meta-value {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .order-card-body {
+      padding: 20px 24px;
+      display: none;
+    }
+
+    .order-card-body.open {
+      display: block;
+    }
+
+    .order-item-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .order-item-row:last-child {
+      border-bottom: none;
+    }
+
+    .oim-icon {
+      width: 44px;
+      height: 44px;
+      background: var(--bg-elevated);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      flex-shrink: 0;
+    }
+
+    .oim-title {
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .oim-qty {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .oim-price {
+      margin-left: auto;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: var(--uv-green);
+      flex-shrink: 0;
+    }
+
+    .timeline-wrap {
+      background: var(--bg-elevated);
+      border-radius: var(--radius-sm);
+      padding: 20px;
+      margin-top: 20px;
+    }
+
+    .timeline-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      margin-bottom: 16px;
+    }
+
+    .shipping-info {
+      background: var(--bg-elevated);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      margin-top: 16px;
+    }
+
+    .shipping-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .shi {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .shi-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+    }
+
+    .shi-value {
+      font-size: 0.88rem;
+      font-weight: 500;
+    }
+
+    .status-filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      padding: 8px 18px;
+      border-radius: 100px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: 1.5px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: var(--transition);
+      flex-shrink: 0;
+    }
+
+    .status-pill.active,
+    .status-pill:hover {
+      border-color: var(--uv-green);
+      color: var(--uv-green);
+      background: rgba(0, 255, 180, 0.06);
+    }
+
+    .summary-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    .summary-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 20px;
+    }
+
+    .summary-card-num {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 2.2rem;
+      font-weight: 900;
+      color: var(--uv-green);
+    }
+
+    .summary-card-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-top: 4px;
+    }
+
+    .star { font-size: 2.2rem; color: var(--border); cursor: pointer; transition: 0.2s; user-select: none; }
+    .star.hover, .star.active { color: #ffc800; }
+  </style>
+</head>
+
+<body>
+  <header id="navbar" class="navbar"></header>
+
+  <!-- Cart Sidebar (reused) -->
+  <div class="cart-overlay" id="cart-overlay" onclick="if(event.target===this)toggleCart()">
+    <div class="cart-sidebar" id="cart-sidebar">
+      <div class="cart-header">
+        <h3>🛒 Cart</h3><button class="modal-close" onclick="toggleCart()">✕</button>
+      </div>
+      <div class="cart-items" id="cart-items-list">
+        <div class="empty-state">
+          <div class="empty-state-icon">🛒</div>
+          <h3>Cart is empty</h3>
+        </div>
+      </div>
+      <div class="cart-footer">
+        <div class="cart-total"><span>Total</span><span class="cart-total-amount" id="cart-total-display">₱0.00</span>
+        </div>
+        <a href="checkout.html" class="btn btn-primary btn-full">Checkout</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Review Modal -->
+  <div class="modal-overlay" id="review-modal">
+    <div class="modal detail-modal" style="max-width: 400px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Write a Review</h3>
+        <button class="modal-close" onclick="closeModal('review-modal')">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:16px;">
+        <div style="display:flex; justify-content:center; gap:8px;" id="star-rating">
+          <span class="star" data-val="1">★</span>
+          <span class="star" data-val="2">★</span>
+          <span class="star" data-val="3">★</span>
+          <span class="star" data-val="4">★</span>
+          <span class="star" data-val="5">★</span>
+        </div>
+        <textarea id="review-comment" class="form-input" style="min-height:100px; resize:vertical; background:var(--bg-elevated);" placeholder="Tell us what you think about this uniform..."></textarea>
+        <button class="btn btn-primary btn-full" id="submit-review-btn" onclick="submitReview()">Submit Review</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="section page-container">
+    <!-- Header -->
+    <div style="margin-bottom:32px;">
+      <h1 style="margin-bottom:8px">My Orders</h1>
+      <p>Track and manage all your purchases</p>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="summary-cards" id="summary-cards">
+      <div class="summary-card skeleton" style="height:90px"></div>
+      <div class="summary-card skeleton" style="height:90px"></div>
+      <div class="summary-card skeleton" style="height:90px"></div>
+      <div class="summary-card skeleton" style="height:90px"></div>
+    </div>
+
+    <!-- Status Filters -->
+    <div class="status-filter-bar" id="status-filters"></div>
+
+    <!-- Orders List -->
+    <div id="orders-list">
+      <div class="spinner"></div>
+    </div>
+  </main>
+
+  <div class="toast-container" id="toast-container"></div>
+  <script src="supabase.js"></script>
+  <script src="utils.js"></script>
+  <script>
+    let currentUser = null;
+    let allOrders = [];
+    let reviewedItems = new Set();
+    let activeStatus = 'all';
+
+    const STATUS_FLOW = ['pending', 'confirmed', 'shipped', 'delivered'];
+    const STATUS_LABELS = { pending: 'Pending', confirmed: 'Confirmed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' };
+    const STATUS_BADGES = { pending: 'badge-muted', confirmed: 'badge-blue', shipped: 'badge-purple', delivered: 'badge-green', cancelled: 'badge-red' };
+    const catEmojis = { 'Sport': '⚽', 'School': '🎒', 'Work': '💼', 'Event': '🎉', 'Cosplay': '🦸', 'Team': '👥', 'Custom': '🎨' };
+
+    const MOCK_ORDERS = [
+      {
+        id: 'ord-001', created_at: new Date(Date.now() - 2 * 86400000).toISOString(), total: 1700, status: 'confirmed',
+        shipping_address: { name: 'Juan dela Cruz', phone: '09171234567', email: 'juan@email.com', address: '123 Colon St', city: 'Cebu City', province: 'Cebu', zip: '6000', payment_method: 'cod' },
+        order_items: [
+          { id: 'oi1', quantity: 2, price_at_purchase: 850, uniform: { id: '1', title: 'Varsity UV Sport Jersey', category: 'Sport' } }
+        ]
+      },
+      {
+        id: 'ord-002', created_at: new Date(Date.now() - 5 * 86400000).toISOString(), total: 420, status: 'delivered',
+        shipping_address: { name: 'Juan dela Cruz', phone: '09171234567', email: 'juan@email.com', address: '123 Colon St', city: 'Cebu City', province: 'Cebu', zip: '6000', payment_method: 'gcash' },
+        order_items: [
+          { id: 'oi2', quantity: 1, price_at_purchase: 420, uniform: { id: '2', title: 'School PE Uniform Set', category: 'School' } }
+        ]
+      },
+      {
+        id: 'ord-003', created_at: new Date(Date.now() - 1 * 86400000).toISOString(), total: 2200, status: 'pending',
+        shipping_address: { name: 'Juan dela Cruz', phone: '09171234567', email: 'juan@email.com', address: '123 Colon St', city: 'Cebu City', province: 'Cebu', zip: '6000', payment_method: 'gcash' },
+        order_items: [
+          { id: 'oi3', quantity: 1, price_at_purchase: 2200, uniform: { id: '7', title: 'Cosplay UV Hero Suit', category: 'Cosplay' } }
+        ]
+      },
+    ];
+
+    async function init() {
+      currentUser = await getCurrentUser();
+      if (!currentUser) { window.location.href = 'index.html'; return; }
+      const role = await getUserRole(currentUser.id);
+      if (role !== 'buyer') { window.location.href = 'index.html'; return; }
+
+      renderNavbar('orders', currentUser);
+      await Cart.load(currentUser.id);
+      Cart._updateCount();
+      await loadOrders();
+    }
+
+    async function loadOrders() {
+      try {
+        const { data, error } = await sb.from('orders')
+          .select('*, order_items(*, uniform:uniforms(id,title,category,image_url,seller_id))')
+          .eq('buyer_id', currentUser.id)
+          .order('created_at', { ascending: false });
+
+        allOrders = (error || !data?.length) ? MOCK_ORDERS : data;
+
+        // Fetch user's reviews
+        const { data: revs } = await sb.from('reviews')
+          .select('order_id, uniform_id')
+          .eq('buyer_id', currentUser.id);
+        if (revs) {
+          revs.forEach(r => reviewedItems.add(`${r.order_id}-${r.uniform_id}`));
+        }
+      } catch { allOrders = MOCK_ORDERS; }
+
+      renderSummaryCards();
+      renderStatusFilters();
+      renderOrders();
+    }
+
+    function renderSummaryCards() {
+      const total = allOrders.reduce((s, o) => s + o.total, 0);
+      const delivered = allOrders.filter(o => o.status === 'delivered').length;
+      const pending = allOrders.filter(o => ['pending', 'confirmed', 'shipped'].includes(o.status)).length;
+      const cancelled = allOrders.filter(o => o.status === 'cancelled').length;
+
+      document.getElementById('summary-cards').innerHTML = `
+        <div class="summary-card"><div class="summary-card-num">${allOrders.length}</div><div class="summary-card-label">Total Orders</div></div>
+        <div class="summary-card"><div class="summary-card-num" style="color:var(--uv-blue)">${pending}</div><div class="summary-card-label">In Progress</div></div>
+        <div class="summary-card"><div class="summary-card-num">${delivered}</div><div class="summary-card-label">Delivered</div></div>
+        <div class="summary-card"><div class="summary-card-num" style="color:var(--text-muted)">${fmt.price(total)}</div><div class="summary-card-label">Total Spent</div></div>
+      `;
+    }
+
+    function renderStatusFilters() {
+      const statuses = ['all', 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled'];
+      const labels = { all: 'All Orders', ...STATUS_LABELS };
+      document.getElementById('status-filters').innerHTML = statuses.map(s => `
+        <div class="status-pill ${s === activeStatus ? 'active' : ''}" onclick="filterByStatus('${s}')">
+          ${labels[s]} (${s === 'all' ? allOrders.length : allOrders.filter(o => o.status === s).length})
+        </div>
+      `).join('');
+    }
+
+    function filterByStatus(status) {
+      activeStatus = status;
+      renderStatusFilters();
+      renderOrders();
+    }
+
+    function renderOrders() {
+      const filtered = activeStatus === 'all' ? allOrders : allOrders.filter(o => o.status === activeStatus);
+      const list = document.getElementById('orders-list');
+
+      if (!filtered.length) {
+        list.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📦</div><h3>No orders found</h3><p>${activeStatus === 'all' ? 'You haven\'t placed any orders yet.' : 'No orders with this status.'}</p><a href="shop.html" class="btn btn-primary" style="margin-top:16px">Start Shopping</a></div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(order => {
+        const addr = order.shipping_address || {};
+        const stepIdx = STATUS_FLOW.indexOf(order.status);
+
+        return `
+          <div class="order-card">
+            <div class="order-card-header" onclick="toggleOrder('${order.id}')">
+              <div>
+                <div class="order-id">Order #${order.id.slice(0, 8).toUpperCase()}</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px">${fmt.date(order.created_at)}</div>
+              </div>
+              <div class="order-meta">
+                <div class="order-meta-item">
+                  <div class="order-meta-label">Items</div>
+                  <div class="order-meta-value">${order.order_items?.length || 0} item${order.order_items?.length !== 1 ? 's' : ''}</div>
+                </div>
+                <div class="order-meta-item">
+                  <div class="order-meta-label">Total</div>
+                  <div class="order-meta-value" style="color:var(--uv-green)">${fmt.price(order.total)}</div>
+                </div>
+                <div class="order-meta-item">
+                  <div class="order-meta-label">Payment</div>
+                  <div class="order-meta-value">${addr.payment_method?.toUpperCase() || '—'}</div>
+                </div>
+                <span class="badge ${STATUS_BADGES[order.status] || 'badge-muted'}">${STATUS_LABELS[order.status] || order.status}</span>
+                <span style="color:var(--text-dim);font-size:0.8rem" id="chevron-${order.id}">▼</span>
+              </div>
+            </div>
+            <div class="order-card-body" id="order-body-${order.id}">
+              <!-- Items -->
+              <div>
+                ${(order.order_items || []).map(item => {
+                  const isReviewed = reviewedItems.has(`${order.id}-${item.uniform?.id}`);
+                  return `
+                  <div class="order-item-row">
+                    <div class="oim-icon">${catEmojis[item.uniform?.category] || '👕'}</div>
+                    <div style="flex:1;">
+                      <div class="oim-title">${item.uniform?.title || 'Uniform'}</div>
+                      <div class="oim-qty">Qty: ${item.quantity || 1}</div>
+                    </div>
+                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+                      <div class="oim-price">${fmt.price((item.price_at_purchase || 0) * (item.quantity || 1))}</div>
+                      ${order.status === 'delivered' ? (
+                        isReviewed 
+                          ? `<span style="font-size:0.75rem; color:var(--uv-green); font-weight:600;">✓ Reviewed</span>`
+                          : `<button class="btn btn-outline btn-sm" style="padding:4px 8px; font-size:0.75rem;" onclick="event.stopPropagation(); openReviewModal('${order.id}', '${item.uniform?.id}', '${item.uniform?.seller_id}')">⭐ Rate Item</button>`
+                      ) : ''}
+                    </div>
+                  </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- Status Timeline -->
+              ${order.status !== 'cancelled' ? `
+              <div class="timeline-wrap">
+                <div class="timeline-title">Order Status</div>
+                <div class="status-timeline">
+                  ${STATUS_FLOW.map((s, i) => `
+                    <div class="status-step ${i < stepIdx ? 'done' : ''} ${i === stepIdx ? 'active' : ''}">
+                      <div class="status-dot">${i < stepIdx ? '✓' : i + 1}</div>
+                      <div class="status-label">${STATUS_LABELS[s]}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+              ` : `<div style="background:rgba(255,61,113,0.08);border:1px solid rgba(255,61,113,0.2);border-radius:var(--radius-sm);padding:14px;margin-top:16px;color:var(--uv-hot);font-weight:600;">✕ This order has been cancelled</div>`}
+
+              <!-- Shipping Info -->
+              <div class="shipping-info">
+                <div class="timeline-title">Shipping Details</div>
+                <div class="shipping-grid">
+                  <div class="shi"><div class="shi-label">Recipient</div><div class="shi-value">${addr.name || '—'}</div></div>
+                  <div class="shi"><div class="shi-label">Phone</div><div class="shi-value">${addr.phone || '—'}</div></div>
+                  <div class="shi"><div class="shi-label">Address</div><div class="shi-value">${addr.address || '—'}</div></div>
+                  <div class="shi"><div class="shi-label">City / Province</div><div class="shi-value">${[addr.city, addr.province].filter(Boolean).join(', ') || '—'}</div></div>
+                </div>
+              </div>
+
+              <!-- Actions -->
+              <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap;">
+                ${order.status === 'delivered' ? `<button class="btn btn-outline btn-sm" onclick="reorder('${order.id}')">🔄 Reorder</button>` : ''}
+                ${['pending'].includes(order.status) ? `<button class="btn btn-danger btn-sm" onclick="cancelOrder('${order.id}')">Cancel Order</button>` : ''}
+                <a href="shop.html" class="btn btn-ghost btn-sm">Shop More</a>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleOrder(id) {
+      const body = document.getElementById(`order-body-${id}`);
+      const chevron = document.getElementById(`chevron-${id}`);
+      body.classList.toggle('open');
+      chevron.textContent = body.classList.contains('open') ? '▲' : '▼';
+    }
+
+    async function cancelOrder(orderId) {
+      if (!confirm('Are you sure you want to cancel this order?')) return;
+      try {
+        const { error } = await sb.from('orders').update({ status: 'cancelled' }).eq('id', orderId);
+        if (error) throw error;
+        showToast('Order cancelled successfully', 'success');
+        await loadOrders();
+      } catch {
+        // Mock
+        const order = allOrders.find(o => o.id === orderId);
+        if (order) order.status = 'cancelled';
+        renderSummaryCards(); renderStatusFilters(); renderOrders();
+        showToast('Order cancelled', 'success');
+      }
+    }
+
+    function reorder(orderId) {
+      const order = allOrders.find(o => o.id === orderId);
+      if (!order) return;
+      showToast('Items added to cart!', 'success');
+      // In a real app, add order items back to cart
+    }
+
+    function toggleCart() {
+      document.getElementById('cart-overlay').classList.toggle('open');
+    }
+
+    // --- REVIEWS LOGIC ---
+    let reviewConfig = { orderId: null, uniformId: null, sellerId: null, rating: 5 };
+
+    document.querySelectorAll('.star').forEach(s => {
+      s.addEventListener('mouseover', function() {
+        let val = this.dataset.val;
+        document.querySelectorAll('.star').forEach(st => { st.classList.toggle('hover', st.dataset.val <= val); });
+      });
+      s.addEventListener('mouseleave', function() {
+        document.querySelectorAll('.star').forEach(st => st.classList.remove('hover'));
+      });
+      s.addEventListener('click', function() {
+        reviewConfig.rating = this.dataset.val;
+        document.querySelectorAll('.star').forEach(st => { st.classList.toggle('active', st.dataset.val <= reviewConfig.rating); });
+      });
+    });
+
+    function openReviewModal(orderId, uniformId, sellerId) {
+      if (!sellerId) { showToast('Unable to review this item (missing seller)', 'error'); return; }
+      reviewConfig = { orderId, uniformId, sellerId, rating: 5 };
+      document.getElementById('review-comment').value = '';
+      document.querySelectorAll('.star').forEach(st => st.classList.add('active'));
+      openModal('review-modal');
+    }
+
+    async function submitReview() {
+      const comment = document.getElementById('review-comment').value.trim();
+      const btn = document.getElementById('submit-review-btn');
+      btn.disabled = true; btn.textContent = 'Submitting...';
+      
+      const { error } = await sb.from('reviews').insert({
+        order_id: reviewConfig.orderId,
+        uniform_id: reviewConfig.uniformId,
+        buyer_id: currentUser.id,
+        seller_id: reviewConfig.sellerId,
+        rating: parseInt(reviewConfig.rating),
+        comment: comment
+      });
+
+      btn.disabled = false; btn.textContent = 'Submit Review';
+      if (error) { 
+        showToast('Failed to submit: ' + error.message, 'error'); 
+      } else {
+        showToast('Review submitted!', 'success');
+        closeModal('review-modal');
+        reviewedItems.add(`${reviewConfig.orderId}-${reviewConfig.uniformId}`);
+        renderOrders();
+      }
+    }
+
+    init();
+  </script>
+</body>
+
+</html>

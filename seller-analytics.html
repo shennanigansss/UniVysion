@@ -1,0 +1,673 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UniVysion — Analytics</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        .seller-layout {
+            display: grid;
+            grid-template-columns: 240px 1fr;
+            min-height: 100vh;
+        }
+
+        .seller-sidebar {
+            background: var(--bg-dark);
+            border-right: 1px solid var(--border);
+            padding: 24px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px 24px;
+            font-family: 'Barlow Condensed', sans-serif;
+            font-size: 1.3rem;
+            font-weight: 900;
+        }
+
+        .sidebar-brand .logo-icon {
+            width: 30px;
+            height: 30px;
+            background: var(--uv-green);
+            border-radius: 6px;
+            display: grid;
+            place-items: center;
+            font-size: 0.9rem;
+            color: var(--bg-void);
+            flex-shrink: 0;
+        }
+
+        .sidebar-brand span {
+            color: var(--uv-green);
+        }
+
+        .sidebar-section-label {
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--text-dim);
+            padding: 8px 12px 4px;
+            margin-top: 12px;
+        }
+
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .sidebar-link:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-primary);
+        }
+
+        .sidebar-link.active {
+            background: rgba(0, 255, 180, 0.08);
+            color: var(--uv-green);
+            font-weight: 600;
+        }
+
+        .sidebar-link .icon {
+            width: 20px;
+            text-align: center;
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+
+        .sidebar-footer {
+            margin-top: auto;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+        }
+
+        .seller-badge {
+            background: rgba(0, 255, 180, 0.1);
+            border: 1px solid rgba(0, 255, 180, 0.2);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            margin-bottom: 12px;
+        }
+
+        .seller-badge-name {
+            font-weight: 700;
+            font-size: 0.9rem;
+            margin-bottom: 2px;
+        }
+
+        .seller-badge-role {
+            font-size: 0.72rem;
+            color: var(--uv-green);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .seller-main {
+            background: var(--bg-void);
+            padding: 32px clamp(16px, 3vw, 40px);
+            overflow-y: auto;
+        }
+
+        /* CHARTS */
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+
+        @media (max-width: 900px) {
+            .analytics-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 24px;
+        }
+
+        .chart-title {
+            font-family: 'Barlow Condensed', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .chart-sub {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+        }
+
+        /* Revenue Chart */
+        .revenue-chart {
+            display: flex;
+            align-items: flex-end;
+            gap: 4px;
+            height: 140px;
+            padding-bottom: 4px;
+        }
+
+        .rev-bar {
+            flex: 1;
+            border-radius: 4px 4px 0 0;
+            position: relative;
+            cursor: default;
+            transition: var(--transition);
+        }
+
+        .rev-bar:hover {
+            filter: brightness(1.3);
+        }
+
+        .rev-bar-tooltip {
+            position: absolute;
+            bottom: calc(100% + 6px);
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 0.72rem;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: var(--transition);
+        }
+
+        .rev-bar:hover .rev-bar-tooltip {
+            opacity: 1;
+        }
+
+        .rev-labels {
+            display: flex;
+            gap: 4px;
+            margin-top: 8px;
+        }
+
+        .rev-label {
+            flex: 1;
+            text-align: center;
+            font-size: 0.62rem;
+            color: var(--text-dim);
+        }
+
+        /* Donut Chart */
+        .donut-wrap {
+            position: relative;
+            width: 160px;
+            height: 160px;
+            margin: 0 auto 16px;
+        }
+
+        .donut-center {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .donut-total {
+            font-family: 'Barlow Condensed', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: var(--uv-green);
+        }
+
+        .donut-label {
+            font-size: 0.7rem;
+            color: var(--text-dim);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+            font-size: 0.82rem;
+        }
+
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        /* KPI Cards */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .kpi-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .kpi-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: var(--radius-sm);
+            display: grid;
+            place-items: center;
+            font-size: 1.4rem;
+            flex-shrink: 0;
+        }
+
+        .kpi-value {
+            font-family: 'Barlow Condensed', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 900;
+            line-height: 1;
+        }
+
+        .kpi-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+
+        .kpi-change {
+            font-size: 0.72rem;
+            margin-top: 4px;
+        }
+
+        /* Top Products Table */
+        .top-products-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            padding: 12px 16px;
+            text-align: left;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-dim);
+            background: var(--bg-elevated);
+            border-bottom: 1px solid var(--border);
+        }
+
+        td {
+            padding: 14px 16px;
+            font-size: 0.88rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        .progress-bar {
+            height: 4px;
+            background: var(--bg-elevated);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--uv-green);
+            border-radius: 2px;
+        }
+
+        @media (max-width: 900px) {
+            .seller-sidebar {
+                display: none;
+            }
+
+            .seller-layout {
+                display: block;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="seller-layout">
+        <aside class="seller-sidebar">
+            <div class="sidebar-brand">
+                <div class="logo-icon">⚡</div>Uni<span>Vysion</span>
+            </div>
+            <div class="sidebar-section-label">Overview</div>
+            <a class="sidebar-link" href="Seller-dashboard.html"><span class="icon">📊</span> Dashboard</a>
+            <a class="sidebar-link" href="seller-listings.html"><span class="icon">👕</span> My Listings</a>
+            <a class="sidebar-link" href="seller-orders.html"><span class="icon">📦</span> Orders</a>
+            <div class="sidebar-section-label">Store</div>
+            <a class="sidebar-link active" href="seller-analytics.html"><span class="icon">📈</span> Analytics</a>
+            <div class="sidebar-section-label">Account</div>
+            <a class="sidebar-link" href="seller-shop.html"><span class="icon">🛒</span> View Shop</a>
+            <a class="sidebar-link" href="seller-profile.html"><span class="icon">👤</span> My Profile</a>
+            <div class="sidebar-footer">
+                <div class="seller-badge">
+                    <div class="seller-badge-name" id="seller-name">Loading...</div>
+                    <div class="seller-badge-role">⚡ Seller Account</div>
+                </div>
+                <a class="sidebar-link" onclick="signOut()"><span class="icon">🚪</span> Sign Out</a>
+            </div>
+        </aside>
+
+        <main class="seller-main">
+            <div
+                style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:12px;">
+                <div>
+                    <h2 style="margin-bottom:6px">Analytics</h2>
+                    <p>Track your store performance and sales trends</p>
+                </div>
+                <select class="form-select" id="period-select" onchange="changePeriod(this.value)"
+                    style="max-width:180px">
+                    <option value="7">Last 7 days</option>
+                    <option value="30" selected>Last 30 days</option>
+                    <option value="90">Last 90 days</option>
+                </select>
+            </div>
+
+            <!-- KPI Cards -->
+            <div class="kpi-grid" id="kpi-grid">
+                <div class="kpi-card skeleton" style="height:88px"></div>
+                <div class="kpi-card skeleton" style="height:88px"></div>
+                <div class="kpi-card skeleton" style="height:88px"></div>
+                <div class="kpi-card skeleton" style="height:88px"></div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="analytics-grid">
+                <!-- Revenue Bar Chart -->
+                <div class="chart-card">
+                    <div class="chart-title">Revenue Over Time</div>
+                    <div class="chart-sub">Daily revenue for selected period</div>
+                    <div class="revenue-chart" id="revenue-chart"></div>
+                    <div class="rev-labels" id="rev-labels"></div>
+                </div>
+
+                <!-- Category Donut -->
+                <div class="chart-card"
+                    style="display:flex;flex-direction:column;align-items:center;text-align:center;">
+                    <div class="chart-title">Sales by Category</div>
+                    <div class="chart-sub">Distribution of your sales</div>
+                    <div class="donut-wrap">
+                        <svg viewBox="0 0 36 36" style="width:100%;height:100%;transform:rotate(-90deg)">
+                            <circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--bg-elevated)"
+                                stroke-width="3.5" />
+                            <circle id="donut-seg-1" cx="18" cy="18" r="15.9" fill="none" stroke="var(--uv-green)"
+                                stroke-width="3.5" stroke-dasharray="40 60" stroke-dashoffset="0" />
+                            <circle id="donut-seg-2" cx="18" cy="18" r="15.9" fill="none" stroke="var(--uv-blue)"
+                                stroke-width="3.5" stroke-dasharray="25 75" stroke-dashoffset="-40" />
+                            <circle id="donut-seg-3" cx="18" cy="18" r="15.9" fill="none" stroke="var(--uv-purple)"
+                                stroke-width="3.5" stroke-dasharray="20 80" stroke-dashoffset="-65" />
+                            <circle id="donut-seg-4" cx="18" cy="18" r="15.9" fill="none" stroke="var(--uv-hot)"
+                                stroke-width="3.5" stroke-dasharray="15 85" stroke-dashoffset="-85" />
+                        </svg>
+                        <div class="donut-center">
+                            <div class="donut-total" id="donut-total">34</div>
+                            <div class="donut-label">orders</div>
+                        </div>
+                    </div>
+                    <div id="donut-legend" style="width:100%;text-align:left;"></div>
+                </div>
+            </div>
+
+            <!-- Top Products -->
+            <div class="top-products-card">
+                <div
+                    style="padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+                    <h3>Top Performing Listings</h3>
+                    <a href="listings.html" class="btn btn-ghost btn-sm">View All</a>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Product</th>
+                            <th>Category</th>
+                            <th>Orders</th>
+                            <th>Revenue</th>
+                            <th>Conversion</th>
+                        </tr>
+                    </thead>
+                    <tbody id="top-products-tbody"></tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+    <script src="supabase.js"></script>
+    <script src="utils.js"></script>
+    <script>
+        const catEmojis = { 'Girls UV Uniform': '👧', 'Boys Uniform': '👦', 'PE Uniform': '🏃', 'Crim Uniform': '👮' };
+        const CAT_COLORS = ['var(--uv-green)', 'var(--uv-blue)', 'var(--uv-purple)', 'var(--uv-hot)'];
+        let currentUser = null;
+        let period = 30;
+        let realOrders = [];
+        let realListings = [];
+
+        async function init() {
+            const auth = await requireRole('seller');
+            if (!auth) return;
+            currentUser = auth.user;
+
+            const { data: profile } = await sb.from('profiles').select('full_name').eq('id', currentUser.id).single();
+            document.getElementById('seller-name').textContent = profile?.full_name || currentUser.email;
+
+            // Load real data
+            const { data: orders } = await sb.from('orders')
+                .select('id, total, status, created_at, order_items(quantity, price_at_purchase, uniform:uniforms(title, category))')
+                .order('created_at', { ascending: false });
+
+            const { data: listings } = await sb.from('uniforms')
+                .select('id, title, category, price, stock')
+                .eq('seller_id', currentUser.id)
+                .eq('is_active', true);
+
+            realOrders = orders || [];
+            realListings = listings || [];
+
+            renderAll();
+        }
+
+        function changePeriod(val) {
+            period = parseInt(val);
+            renderAll();
+        }
+
+        function getFilteredOrders() {
+            const cutoff = new Date();
+            cutoff.setDate(cutoff.getDate() - period);
+            return realOrders.filter(o => new Date(o.created_at) >= cutoff);
+        }
+
+        function renderAll() {
+            const filtered = getFilteredOrders();
+            renderKPIs(filtered);
+            renderRevenueChart(filtered);
+            renderDonut(filtered);
+            renderTopProducts(filtered);
+        }
+
+        function renderKPIs(orders) {
+            const revenue = orders.reduce((s, o) => s + (o.total || 0), 0);
+            const orderCount = orders.length;
+            const avgOrder = orderCount ? Math.round(revenue / orderCount) : 0;
+
+            document.getElementById('kpi-grid').innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-icon" style="background:rgba(0,255,180,0.1)">💰</div>
+          <div><div class="kpi-value" style="color:var(--uv-green)">${fmt.price(revenue)}</div><div class="kpi-label">Revenue</div></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon" style="background:rgba(0,194,255,0.1)">📦</div>
+          <div><div class="kpi-value" style="color:var(--uv-blue)">${orderCount}</div><div class="kpi-label">Orders</div></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon" style="background:rgba(155,92,255,0.1)">💳</div>
+          <div><div class="kpi-value" style="color:var(--uv-purple)">${fmt.price(avgOrder)}</div><div class="kpi-label">Avg. Order Value</div></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon" style="background:rgba(255,61,113,0.1)">👕</div>
+          <div><div class="kpi-value">${realListings.length}</div><div class="kpi-label">Active Listings</div></div>
+        </div>
+    `;
+        }
+
+        function renderRevenueChart(orders) {
+            if (!orders.length) {
+                document.getElementById('revenue-chart').innerHTML = `<div style="color:var(--text-dim);font-size:0.85rem;padding:20px">No data for this period.</div>`;
+                document.getElementById('rev-labels').innerHTML = '';
+                return;
+            }
+
+            // Group by day/week depending on period
+            const buckets = {};
+            orders.forEach(o => {
+                const d = new Date(o.created_at);
+                const key = period <= 7
+                    ? d.toLocaleDateString('en-PH', { weekday: 'short' })
+                    : d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
+                buckets[key] = (buckets[key] || 0) + (o.total || 0);
+            });
+
+            const labels = Object.keys(buckets);
+            const values = Object.values(buckets);
+            const max = Math.max(...values, 1);
+
+            document.getElementById('revenue-chart').innerHTML = values.map((v, i) => `
+        <div class="rev-bar" style="height:${Math.round((v / max) * 100)}%;background:linear-gradient(180deg,rgba(0,255,180,0.5),rgba(0,255,180,0.15));border:1px solid rgba(0,255,180,0.3)">
+          <div class="rev-bar-tooltip">${labels[i]}: ${fmt.price(v)}</div>
+        </div>
+    `).join('');
+            document.getElementById('rev-labels').innerHTML = labels.map(l => `<div class="rev-label">${l}</div>`).join('');
+        }
+
+        function renderDonut(orders) {
+            // Count orders per category from real order_items
+            const catCounts = {};
+            orders.forEach(o => {
+                (o.order_items || []).forEach(item => {
+                    const cat = item.uniform?.category || 'Other';
+                    catCounts[cat] = (catCounts[cat] || 0) + (item.quantity || 1);
+                });
+            });
+
+            const total = Object.values(catCounts).reduce((s, v) => s + v, 0) || 1;
+            const cats = Object.entries(catCounts).map(([name, count], i) => ({
+                name, count, pct: Math.round((count / total) * 100), color: CAT_COLORS[i % CAT_COLORS.length]
+            }));
+
+            // Fill empty donut segments
+            for (let i = 1; i <= 4; i++) {
+                const seg = document.getElementById(`donut-seg-${i}`);
+                if (seg) { seg.setAttribute('stroke-dasharray', '0 100'); seg.setAttribute('stroke-dashoffset', '0'); }
+            }
+
+            document.getElementById('donut-total').textContent = total;
+
+            let offset = 0;
+            cats.slice(0, 4).forEach((cat, i) => {
+                const seg = document.getElementById(`donut-seg-${i + 1}`);
+                if (seg) {
+                    seg.setAttribute('stroke', cat.color);
+                    seg.setAttribute('stroke-dasharray', `${cat.pct} ${100 - cat.pct}`);
+                    seg.setAttribute('stroke-dashoffset', -offset);
+                }
+                offset += cat.pct;
+            });
+
+            document.getElementById('donut-legend').innerHTML = cats.length
+                ? cats.map(c => `
+            <div class="legend-item">
+              <div class="legend-dot" style="background:${c.color}"></div>
+              <span style="flex:1">${c.name}</span>
+              <span style="color:var(--text-muted)">${c.count} items (${c.pct}%)</span>
+            </div>`).join('')
+                : `<div style="color:var(--text-dim);font-size:0.82rem">No category data yet.</div>`;
+        }
+
+        function renderTopProducts(orders) {
+            // Aggregate revenue per product from order_items
+            const productMap = {};
+            orders.forEach(o => {
+                (o.order_items || []).forEach(item => {
+                    const title = item.uniform?.title || 'Unknown';
+                    const cat = item.uniform?.category || '—';
+                    if (!productMap[title]) productMap[title] = { title, category: cat, orders: 0, revenue: 0 };
+                    productMap[title].orders += item.quantity || 1;
+                    productMap[title].revenue += (item.price_at_purchase || 0) * (item.quantity || 1);
+                });
+            });
+
+            const products = Object.values(productMap).sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+
+            if (!products.length) {
+                document.getElementById('top-products-tbody').innerHTML = `<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--text-dim)">No sales data yet.</td></tr>`;
+                return;
+            }
+
+            const maxRev = Math.max(...products.map(p => p.revenue), 1);
+            document.getElementById('top-products-tbody').innerHTML = products.map((p, i) => `
+        <tr>
+          <td style="font-family:'Barlow Condensed',sans-serif;font-size:1.2rem;font-weight:900;color:var(--text-dim)">${i + 1}</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div style="width:32px;height:32px;background:var(--bg-elevated);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0">${catEmojis[p.category] || '👕'}</div>
+              <span style="font-weight:600;font-size:0.88rem">${p.title}</span>
+            </div>
+          </td>
+          <td><span class="badge badge-blue">${p.category}</span></td>
+          <td style="font-weight:700">${p.orders}</td>
+          <td>
+            <div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;color:var(--uv-green)">${fmt.price(p.revenue)}</div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${Math.round((p.revenue / maxRev) * 100)}%"></div></div>
+          </td>
+        </tr>
+    `).join('');
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

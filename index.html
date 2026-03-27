@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniVysion — Sign In</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .auth-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 100vh;
+      width: 100%;
+    }
+
+    .auth-visual {
+      background: var(--bg-dark);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(32px, 6vw, 64px);
+    }
+
+    @keyframes slideUpFade {
+      from { opacity: 0; transform: translateY(40px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes gridMove {
+      0% { background-position: 0 0; }
+      100% { background-position: 48px 48px; }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.6; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.05); }
+    }
+
+    @keyframes floatIcon {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-20px) rotate(3deg); }
+    }
+
+    .auth-visual-bg {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 80% at 20% 20%, rgba(0, 255, 180, 0.15) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 60% at 80% 80%, rgba(0, 194, 255, 0.1) 0%, transparent 60%);
+      animation: pulseGlow 8s ease-in-out infinite;
+    }
+
+    .auth-visual-grid {
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 48px 48px;
+      animation: gridMove 5s linear infinite;
+    }
+
+    .auth-visual-content {
+      position: relative;
+      animation: slideUpFade 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      z-index: 2;
+    }
+
+    .auth-visual-logo {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 2rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 60px;
+    }
+
+    .auth-visual-logo span {
+      color: var(--uv-green);
+    }
+
+    .feature-card {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 18px 24px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      border-radius: 12px;
+      backdrop-filter: blur(10px);
+      transition: var(--transition);
+      opacity: 0;
+      animation: slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .feature-card:hover {
+      background: rgba(255, 255, 255, 0.04);
+      border-color: rgba(255, 255, 255, 0.08);
+      transform: translateY(-2px);
+    }
+
+    .feature-card:nth-child(1) { animation-delay: 0.4s; }
+    .feature-card:nth-child(2) { animation-delay: 0.6s; }
+    .feature-card:nth-child(3) { animation-delay: 0.8s; }
+
+    .fc-icon {
+      width: 46px; height: 46px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+
+    .fc-title { font-weight: 700; font-size: 1.05rem; color: #fff; margin-bottom: 3px; }
+    .fc-desc { font-size: 0.85rem; color: var(--text-dim); }
+
+    .uniform-showcase {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .uniform-icons {
+      font-size: clamp(8rem, 16vw, 14rem);
+      opacity: 0.08;
+      user-select: none;
+      animation: floatIcon 6s ease-in-out infinite;
+    }
+
+    .auth-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: clamp(24px, 5vw, 64px);
+      background: var(--bg-void);
+    }
+
+    .auth-box {
+      width: 100%;
+      max-width: 420px;
+      animation: slideUpFade 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      z-index: 2;
+    }
+
+    .auth-header {
+      margin-bottom: 32px;
+    }
+
+    .auth-header h2 {
+      margin-bottom: 8px;
+    }
+
+    .tab-bar {
+      display: flex;
+      background: var(--bg-elevated);
+      border-radius: var(--radius-sm);
+      padding: 4px;
+      margin-bottom: 28px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 600;
+      font-size: 0.88rem;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .tab-btn.active {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Form element cascading entry animations */
+    .form-group, #login-btn, #reg-btn, .tab-bar {
+      opacity: 0;
+      animation: slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .tab-bar { animation-delay: 0.1s; }
+    .form-group:nth-of-type(1) { animation-delay: 0.2s; }
+    .form-group:nth-of-type(2) { animation-delay: 0.3s; }
+    .form-group:nth-of-type(3) { animation-delay: 0.4s; }
+    #login-btn, #reg-btn { animation-delay: 0.5s; }
+
+    .role-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+
+    .role-card {
+      padding: 14px 12px;
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+      cursor: pointer;
+      text-align: center;
+      transition: var(--transition);
+    }
+
+    .role-card.selected {
+      border-color: var(--uv-green);
+      background: rgba(0, 255, 180, 0.06);
+    }
+
+    .role-card:hover {
+      border-color: rgba(0, 255, 180, 0.3);
+    }
+
+    .role-icon {
+      font-size: 1.5rem;
+      margin-bottom: 6px;
+    }
+
+    .role-name {
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+
+    .role-desc {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .form-error {
+      color: var(--uv-hot);
+      font-size: 0.82rem;
+      padding: 10px 14px;
+      background: rgba(255, 61, 113, 0.08);
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255, 61, 113, 0.2);
+    }
+
+    @media (max-width: 768px) {
+      .auth-split {
+        grid-template-columns: 1fr;
+      }
+
+      .auth-visual {
+        display: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="auth-split">
+    <!-- Visual Side -->
+    <div class="auth-visual">
+      <div class="auth-visual-bg"></div>
+      <div class="auth-visual-grid"></div>
+      <div class="auth-visual-content">
+        <div class="auth-visual-logo">
+          <div style="background:linear-gradient(135deg, var(--uv-green), #0284c7); color:#000; width:40px; height:40px; display:flex; align-items:center; justify-content:center; border-radius:10px; font-size:1.3rem;">⚡</div>
+          <div>Uni<span>Vysion</span></div>
+        </div>
+        
+        <h1 style="font-family: 'Barlow Condensed', sans-serif; font-size: clamp(3rem, 5vw, 4.5rem); font-weight: 900; line-height: 1.05; margin-bottom: 24px;">
+          Upgrade Your <br/>
+          <span style="background: linear-gradient(90deg, #b088ff, var(--uv-green)); -webkit-background-clip: text; background-clip: text; color: transparent;">Campus Style.</span>
+        </h1>
+        
+        <p style="color:var(--text-muted); max-width: 420px; font-size: 1.1rem; line-height: 1.6;">
+          The intelligent marketplace that connects students. Buy, sell, and trade uniforms in perfect order.
+        </p>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:12px; position:relative; z-index:2;">
+        
+        <div class="feature-card">
+          <div class="fc-icon" style="background:rgba(99, 102, 241, 0.15); color:#818cf8;">🛍️</div>
+          <div>
+            <div class="fc-title">Seamless Shopping</div>
+            <div class="fc-desc">Browse exact sizes and specific conditions effortlessly</div>
+          </div>
+        </div>
+        
+        <div class="feature-card">
+          <div class="fc-icon" style="background:rgba(236, 72, 153, 0.15); color:#f472b6;">🏪</div>
+          <div>
+            <div class="fc-title">Seller Dashboard</div>
+            <div class="fc-desc">Manage your listings and sales all in one place</div>
+          </div>
+        </div>
+        
+        <div class="feature-card">
+          <div class="fc-icon" style="background:rgba(245, 158, 11, 0.15); color:#fbbf24;">⚡</div>
+          <div>
+            <div class="fc-title">Smart Tracking</div>
+            <div class="fc-desc">Intelligent profile view analytics to boost sales</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Auth Panel -->
+    <div class="auth-panel">
+      <div class="auth-box">
+        <div class="auth-header">
+          <div style="display:flex;align-items:center;margin-bottom:24px;gap:12px;">
+            <div class="logo-icon" style="width:36px;height:36px;font-size:1.1rem;">⚡</div>
+            <div style="font-family:'Barlow Condensed',sans-serif;font-size:2.2rem;font-weight:900;">
+              Uni<span style="color:var(--uv-green);">Vysion</span>
+            </div>
+          </div>
+          <h2 id="auth-title">Welcome back</h2>
+          <p id="auth-sub">Sign in to continue to your account</p>
+        </div>
+
+        <!-- Tab Bar -->
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="switchTab('login')">Sign In</button>
+          <button class="tab-btn" onclick="switchTab('register')">Create Account</button>
+        </div>
+
+        <!-- LOGIN FORM -->
+        <div id="login-form">
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <div class="form-group">
+              <label class="form-label">Email</label>
+              <input type="email" id="login-email" class="form-input" placeholder="you@example.com" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Password</label>
+              <input type="password" id="login-password" class="form-input" placeholder="••••••••" />
+            </div>
+            <div id="login-error" class="form-error" style="display:none"></div>
+            <button class="btn btn-primary btn-full btn-lg" onclick="handleLogin()" id="login-btn">
+              Sign In
+            </button>
+          </div>
+        </div>
+
+        <!-- REGISTER FORM -->
+        <div id="register-form" style="display:none">
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <div class="form-group">
+              <label class="form-label">Choose Your Role</label>
+              <div class="role-selector">
+                <div class="role-card selected" onclick="selectRole('buyer')" id="role-buyer">
+                  <div class="role-icon">🛍️</div>
+                  <div class="role-name">Buyer</div>
+                  <div class="role-desc">Browse & purchase uniforms</div>
+                </div>
+                <div class="role-card" onclick="selectRole('seller')" id="role-seller">
+                  <div class="role-icon">🏪</div>
+                  <div class="role-name">Seller</div>
+                  <div class="role-desc">List & sell your uniforms</div>
+                </div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Full Name</label>
+              <input type="text" id="reg-name" class="form-input" placeholder="Juan dela Cruz" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Email</label>
+              <input type="email" id="reg-email" class="form-input" placeholder="you@example.com" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Password</label>
+              <input type="password" id="reg-password" class="form-input" placeholder="Min. 8 characters" />
+            </div>
+            <div id="reg-error" class="form-error" style="display:none"></div>
+            <button class="btn btn-primary btn-full btn-lg" onclick="handleRegister()" id="reg-btn">
+              Create Account
+            </button>
+          </div>
+        </div>
+
+        <p style="text-align:center;margin-top:24px;font-size:0.82rem;color:var(--text-dim)">
+          Admin access is by invitation only.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="supabase.js"></script>
+  <script src="utils.js"></script>
+
+  <script>
+    let selectedRole = 'buyer';
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register')));
+      document.getElementById('login-form').style.display = tab === 'login' ? 'block' : 'none';
+      document.getElementById('register-form').style.display = tab === 'register' ? 'block' : 'none';
+      document.getElementById('auth-title').textContent = tab === 'login' ? 'Welcome back' : 'Join UniVysion';
+      document.getElementById('auth-sub').textContent = tab === 'login' ? 'Sign in to continue to your account' : 'Create your account to get started';
+    }
+
+    function selectRole(role) {
+      selectedRole = role;
+      document.querySelectorAll('.role-card').forEach(c => c.classList.remove('selected'));
+      document.getElementById(`role-${role}`).classList.add('selected');
+    }
+
+    async function handleLogin() {
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errEl = document.getElementById('login-error');
+      errEl.style.display = 'none';
+
+      if (!email || !password) { errEl.textContent = 'Please fill in all fields.'; errEl.style.display = 'block'; return; }
+
+      const btn = document.getElementById('login-btn');
+      btn.textContent = 'Signing in...'; btn.disabled = true;
+
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        errEl.textContent = error.message; errEl.style.display = 'block';
+        btn.textContent = 'Sign In'; btn.disabled = false; return;
+      }
+
+      const role = await getUserRole(data.user.id);
+      redirectByRole(role);
+    }
+
+    async function handleRegister() {
+      const name = document.getElementById('reg-name').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value;
+      const errEl = document.getElementById('reg-error');
+      errEl.style.display = 'none';
+
+      if (!name || !email || !password) { errEl.textContent = 'Please fill in all fields.'; errEl.style.display = 'block'; return; }
+      if (password.length < 8) { errEl.textContent = 'Password must be at least 8 characters.'; errEl.style.display = 'block'; return; }
+
+      const btn = document.getElementById('reg-btn');
+      btn.textContent = 'Creating account...'; btn.disabled = true;
+
+      const { error } = await sb.auth.signUp({
+        email, password,
+        options: { data: { full_name: name, role: selectedRole } }
+      });
+
+      if (error) {
+        errEl.textContent = error.message; errEl.style.display = 'block';
+        btn.textContent = 'Create Account'; btn.disabled = false; return;
+      }
+
+      showToast('Account created! Please check your email to verify.', 'success');
+      btn.textContent = 'Create Account'; btn.disabled = false;
+      switchTab('login');
+    }
+
+    function redirectByRole(role) {
+      if (role === 'buyer') window.location.href = 'shop.html';
+      else if (role === 'seller') window.location.href = 'seller-dashboard.html';
+      else if (role === 'admin') window.location.href = 'dashboard.html';
+      else window.location.href = 'shop.html';
+    }
+
+    // Auto-redirect if already logged in
+    (async () => {
+      const user = await getCurrentUser();
+      if (user) { const role = await getUserRole(user.id); redirectByRole(role); }
+    })();
+
+    // Enter key support
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        if (document.getElementById('login-form').style.display !== 'none') handleLogin();
+        else handleRegister();
+      }
+    });
+  </script>
+</body>
+
+</html>
